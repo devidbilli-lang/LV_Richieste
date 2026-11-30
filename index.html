@@ -2099,9 +2099,9 @@ function disegnaElabora() {
       <div class="spazio" style="flex:1"></div><button class="btn picc" onclick="nonRichiedere(${g})" title="Le righe selezionate restano registrate ma escono da questo elenco">Non richiedere</button>
       <button class="btn prim picc" onclick="assegnaN(${g})">Assegna N°</button></div>
       <div class="tabwrap" style="border:0;border-radius:0"><table><thead><tr><th><input type="checkbox" checked onchange="$$('.sel-${g}').forEach(c=>c.checked=this.checked)"></th>
-        <th>Data</th><th>Bollettino</th><th>Conceria</th><th>Componente</th><th class="n">Pz KO</th><th>Motivazione</th><th>Note</th><th></th></tr></thead>
+        <th>Data</th><th>Bollettino</th><th>Conceria</th><th>Componente</th><th class="n" style="color:#ff0000">Pz KO</th><th>Motivazione</th><th>Note</th><th></th></tr></thead>
       <tbody>${idx.map(i => { const r = righe[i]; return `<tr><td><input type="checkbox" class="sel-${g}" value="${i}" checked></td><td>${dIt(r.data)}</td>
-        <td>${esc(r.bollettino || '')}</td><td>${esc(r.conceria || '')}</td><td>${esc(r.componente || '')}</td><td class="n">${fmtN(r.pz_ko)}</td><td>${esc(r.motivazione || '')}</td>
+        <td>${esc(r.bollettino || '')}</td><td>${esc(r.conceria || '')}</td><td>${esc(r.componente || '')}</td><td class="n" style="color:#ff0000">${fmtN(r.pz_ko)}</td><td>${esc(r.motivazione || '')}</td>
         <td class="wrap">${esc(r.note || '')}</td><td><button class="icona" onclick="apriRiga(${i}, S.cache.elabora)">✎</button></td></tr>`; }).join('')}</tbody></table></div></div>`;
   }).join('');
 }
