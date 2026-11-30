@@ -3133,14 +3133,14 @@ function disegnaTuttiCe() {
   const righeTt = (da, a) => pagina.slice(da, a).map((c, j) => rigaTt(c, da + j)).join('');
   t.lista = pagina; t.inizio = 0; t.mostrate = Math.min(pagina.length, Math.max(PASSO_TT, t.minMostra || 0)); t.minMostra = 0;
   box.innerHTML = `
-    <div class="tabwrap tab-alta"><table class="foglio tab-tutti"><thead><tr><th>Articolo</th><th>Componente</th><th>Rinforzo di</th>${TC_COL.map(([k, l, tipo]) => `<th class="${tipo === 'e' ? 'n' : ''}${CALCOLATI.has(k) ? ' c-ro' : ''}${REP_SEC[k] ? ' rep rep-' + REP_SEC[k] : ''}"${CALCOLATI.has(k) ? ' title="Si aggiorna da solo: non si compila a mano"' : ''}>${l}</th>`).join('')}<th>Stato</th></tr></thead>
+    <div class="tabwrap tab-alta" style="overflow-anchor:none"><table class="foglio tab-tutti"><thead><tr><th>Articolo</th><th>Componente</th><th>Rinforzo di</th>${TC_COL.map(([k, l, tipo]) => `<th class="${tipo === 'e' ? 'n' : ''}${CALCOLATI.has(k) ? ' c-ro' : ''}${REP_SEC[k] ? ' rep rep-' + REP_SEC[k] : ''}"${CALCOLATI.has(k) ? ' title="Si aggiorna da solo: non si compila a mano"' : ''}>${l}</th>`).join('')}<th>Stato</th></tr></thead>
       <tbody>${righeTt(0, t.mostrate)
         || `<tr><td colspan="${TC_COL.length + 4}" class="vuoto">Nessun componente</td></tr>`}</tbody></table></div>
     `;
   const w = $('#ce-elenco .tabwrap'), tb = $('#ce-elenco tbody');
   t.altreTt = n => { if (t.mostrate >= pagina.length) return; const fino = Math.min(pagina.length, Math.max(t.mostrate + PASSO_TT, n || 0)); tb.insertAdjacentHTML('beforeend', righeTt(t.mostrate, fino)); t.mostrate = fino; };
   t.finestraTt = (da, a) => { t.inizio = da; t.mostrate = a; tb.innerHTML = righeTt(da, a); };
-  t.primaTt = () => { if (!t.inizio) return; const da = Math.max(0, t.inizio - PASSO_TT), h0 = w.scrollHeight; tb.insertAdjacentHTML('afterbegin', righeTt(da, t.inizio)); t.inizio = da; w.scrollTop += w.scrollHeight - h0; };
+  t.primaTt = () => { if (!t.inizio) return; const da = Math.max(0, t.inizio - PASSO_TT), ref = tb.querySelector('tr[data-id]'), y0 = ref ? ref.getBoundingClientRect().top : 0; tb.insertAdjacentHTML('afterbegin', righeTt(da, t.inizio)); t.inizio = da; if (ref) w.scrollTop += ref.getBoundingClientRect().top - y0; }; // la riga che si vedeva resta ferma (compensa solo l'app: col browser che compensava anche lui la tabella saltava giù)
   t.ultimaTt = () => { // salta all'ultima riga della tabella: si disegnano solo le righe lì intorno
     if (!pagina.length) return;
     const k = pagina.length - 1;
