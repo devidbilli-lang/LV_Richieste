@@ -20,7 +20,7 @@
   --grigio-chiaro:#f2f2f2; --r:10px;
 }
 *{box-sizing:border-box}
-html,body{margin:0;background:var(--sfondo);color:var(--testo);font:14px/1.45 "Montserrat",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+html,body{overscroll-behavior-x:none;margin:0;background:var(--sfondo);color:var(--testo);font:14px/1.45 "Montserrat",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 button,input,select,textarea,option{font:inherit;color:inherit;font-family:"Montserrat",system-ui,sans-serif}
 a{color:var(--blu)}
 .nascosto{display:none!important}
@@ -2564,11 +2564,45 @@ function memDb() {
   const m = (S.dbMem = S.dbMem || {})[t] = { top: w ? w.scrollTop : 0, left: w ? w.scrollLeft : 0, y: window.scrollY };
   if (t === 'componenti') { m.modo = S.ceModo; if (S.ceModo === 'tutti' && S.ct && S.ct.lista) { m.inizio = S.ct.inizio || 0; m.mostrate = S.ct.mostrate || 0; } }
   else if (TAB[t]) Object.assign(m, { q: S.filtri.anaQ || '', ord: S.filtri.anaOrd || '', dir: S.filtri.anaDir || '', off: S.filtri.anaOff || 0 });
+  salvaDbLocale();
 }
 function posDb(w, m) { // la tabella torna dov'era (una volta sola: dopo vale la posizione nuova)
   if (!w || !m || m.top == null) return;
   adattaTabelle(); w.scrollTop = m.top; w.scrollLeft = m.left; window.scrollTo(0, m.y || 0); delete m.top;
 }
+// la scheda del Database, le posizioni e l'articolo aperto restano anche se la pagina si ricarica (F5, tasto Indietro, app chiusa e riaperta):
+// l'articolo si riapre dal server; se aveva modifiche non salvate tornano come le avevi lasciate
+const dbChiave = () => 'rlv_db_' + (S.profilo ? S.profilo.nome : '');
+function salvaDbOra() {
+  if (!S.profilo || S.profilo.ruolo !== 'admin') return;
+  try {
+    const c = S.ce, ct = S.ct, f = S.filtri || {};
+    let ce = null;
+    if (c && c.pf) { const { storia, sel, _fotoTick, _fotoCampo, ...resto } = c; ce = c.modificato ? { bozza: resto } : { pf: c.pf, stagione: c.stagione || '' }; }
+    store.set(dbChiave(), JSON.stringify({ tab: f.anaTab || '', mem: S.dbMem || {}, modo: S.ceModo || '', ct: ct ? { q: ct.q || '', vedi: ct.vedi || 'tutti', st: ct.st } : null,
+      filtri: { dibaPf: f.dibaPf || '', dibaTipo: f.dibaTipo || '', dibaTipoScelta: f.dibaTipoScelta || '', anaSt: f.anaSt }, ce }));
+  } catch (e) {}
+}
+let tmDbLoc = 0;
+function salvaDbLocale() { clearTimeout(tmDbLoc); tmDbLoc = setTimeout(salvaDbOra, 400); }
+function ripristinaDbLocale() { // prima apertura del Database dopo che la pagina si è caricata
+  S.dbLetto = true;
+  let d = null; try { d = JSON.parse(store.get(dbChiave()) || 'null'); } catch (e) {}
+  if (!d) return;
+  S.dbMem = d.mem || {};
+  if (d.tab && (TAB[d.tab] || d.tab === 'schede_tempi')) S.filtri.anaTab = d.tab;
+  if (d.modo) S.ceModo = d.modo;
+  if (d.ct && !S.ct) S.ct = { pag: 0, ...d.ct };
+  if (d.filtri) for (const k of ['dibaPf', 'dibaTipo', 'dibaTipoScelta', 'anaSt']) if (d.filtri[k] !== undefined && d.filtri[k] !== '') S.filtri[k] = d.filtri[k];
+  const m = S.dbMem[S.filtri.anaTab || 'componenti'] || {}; S.filtri.anaQ = m.q || ''; S.filtri.anaOrd = m.ord || ''; S.filtri.anaDir = m.dir || '';
+  if (d.ce && !S.ce) {
+    if (d.ce.bozza && Array.isArray(d.ce.bozza.righe)) { S.ce = d.ce.bozza; ceUid = Math.max(ceUid, ...S.ce.righe.map(r => r.uid || 0)); S.ceBozza = true; }
+    else if (d.ce.pf) S.ceDaAprire = { pf: d.ce.pf, st: d.ce.stagione || '' };
+  }
+}
+document.addEventListener('input', () => { if (S.vista === 'anagrafiche') salvaDbLocale(); }, true);
+window.addEventListener('pagehide', () => { memDb(); salvaDbOra(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) return; memDb(); salvaDbOra(); const m = (S.dbMem || {})[S.filtri && S.filtri.anaTab || 'componenti']; if (m) delete m.top; });
 function cambiaTabDb(k) {
   if (S.filtri.anaTab === 'componenti' && S.ce && S.ce.modificato && k !== 'componenti' && !confirm(`Le modifiche a ${S.ce.pf} non sono salvate. Uscire comunque?`)) return;
   memDb(); const m = (S.dbMem || {})[k] || {}; // ogni scheda riparte con la sua ricerca, il suo ordine e dove era rimasta
@@ -2839,6 +2873,7 @@ function stEsporta() { // come i fogli «Scheda tempi» e «Consumi» del file d
   XLSX.writeFile(wb, `Scheda tempi ${F.nome} ${T.pf || ''}.xlsx`.replace(/\s+/g, ' '));
 }
 function vistaAnagrafiche() {
+  if (!S.dbLetto) ripristinaDbLocale(); // pagina appena caricata: scheda, articolo e posizioni dell'ultima volta
   const t = S.filtri.anaTab || 'componenti';
   $('#vista').innerHTML = `<div class="db-testa"><div class="sotto-tab">${Object.entries(TAB).map(([k, v]) => `<button class="${k === t ? 'att' : ''}" onclick="cambiaTabDb('${k}')">${v.t}</button>${k === 'componenti' && isAdmin() ? `<button class="${t === 'schede_tempi' ? 'att' : ''}" onclick="cambiaTabDb('schede_tempi')">Schede tempi</button>` : ''}`).join('')}</div>
     <div id="an-extra" class="riga-flex"></div></div><div id="an-corpo"></div>`;
@@ -3266,6 +3301,8 @@ function vistaComponentiDb() {
     posDb($('#ce-out .tabwrap'), m);
     const c = S.ce; if (m && !c.modificato && !c.nuovo && !c.nuovaSt) apriArticoloDb(c.pf, c.stagione); // dati freschi (es. tempi scritti da Schede tempi): la posizione resta
   }
+  if (S.ceBozza && S.ce) { S.ceBozza = false; toast(`${S.ce.pf}: ho ripreso le modifiche non ancora salvate`, 'ok'); }
+  if (S.ceDaAprire && !S.ce) { const a = S.ceDaAprire; S.ceDaAprire = null; apriArticoloDb(a.pf, a.st).then(() => { if (S.ceModo !== 'tutti') posDb($('#ce-out .tabwrap'), m); }); } // pagina ricaricata: si riapre l'ultimo articolo
 }
 function fabDb(titolo, azione) {
   const v = $('#vista'); if (!v) return;
@@ -3312,6 +3349,7 @@ function ceIndietro() {
 }
 function principaliCe(esclusa) { return S.ce.righe.filter(r => !r.padreUid && r.uid !== esclusa && String(r.componente).trim()); }
 function disegnaCe() {
+  salvaDbLocale(); // articolo aperto e modifiche non salvate restano anche ricaricando la pagina
   const c = S.ce, box = $('#ce-out'); if (!box) return;
   // si riparte da dove si stava lavorando: stessa posizione della tabella e stessa cella (riga e colonna)
   const w0 = $('#ce-out .tabwrap'), att = document.activeElement;
