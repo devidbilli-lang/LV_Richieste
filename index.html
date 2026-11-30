@@ -251,6 +251,7 @@ table.foglio.tab-ce tr.ce-rinf td.ce-nome{padding-left:8px}
 .tab-ce tr.ce-nuova td:first-child{box-shadow:inset 5px 0 0 #111}
 /* componente principale con rinforzi: riga viola fino a TM (le celle calcolate un tono più scuro) */
 .tab-ce tr.ce-princ td:not(:last-child){background:#e3d9ff}
+option.opz-princ{background:#e3d9ff;color:#3d2b7a;font-weight:600} /* menu Componente: principali viola come nel Database */
 .tab-ce tr.ce-princ td.c-ro{background:#d2c4fb!important;color:#3d2b7a}
 .tab-ce tr.ce-princ input,.tab-ce tr.ce-princ select{border-color:#b9a6f5}
 .tab-ce .errato{border:2px solid var(--rosso)!important;background:#fff0f0!important}
@@ -1664,7 +1665,7 @@ function apriRiga(i, lista) { formRiga((lista || S.cache.righe)[i]); }
 function opzioniComponenti(pf, sel) {
   const comps = S.compPerPf.get(pf) || [];
   let html = `<option value="">${pf ? (comps.length ? 'Scegli il componente…' : 'Nessun componente per questo articolo') : 'Scegli prima il codice articolo'}</option>`;
-  html += comps.map(c => `<option value="${esc(c.chiave)}" ${c.chiave === sel ? 'selected' : ''}>${c.padre ? '\u00a0\u00a0\u00a0\u00a0' + (eMatRinf(c) ? '★ ' : '↳ ') : ''}${esc(c.nome)}${c.nRinf ? ` (+${c.nRinf} rinforz${c.nRinf > 1 ? 'i' : 'o'})` : ''}</option>`).join('');
+  html += comps.map(c => `<option value="${esc(c.chiave)}"${c.padre ? '' : ' class="opz-princ"'} ${c.chiave === sel ? 'selected' : ''}>${c.padre ? '\u00a0\u00a0\u00a0\u00a0' + (eMatRinf(c) ? '★ ' : '↳ ') : ''}${esc(c.nome)}${c.nRinf ? ` (+${c.nRinf} rinforz${c.nRinf > 1 ? 'i' : 'o'})` : ''}</option>`).join('');
   if (sel && !comps.some(c => c.chiave === sel)) html += `<option value="${esc(sel)}" selected>${esc(sel)} (non in anagrafica)</option>`;
   return html;
 }
