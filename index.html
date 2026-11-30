@@ -158,9 +158,11 @@ td.c-ro,table.foglio td.c-ro{background:#e6e6e6!important;color:#555}
 th.c-ro{background:#d4d4d4!important}
 tr.evidenzia td{animation:lampo 2.2s ease-out}
 @keyframes lampo{0%,35%{background:#fff3b0}100%{background:inherit}}
-table.foglio td.c-num.chiusa{background:#a2ffa2}
+table.foglio td.c-num.chiusa{background:#b4ffb3}
 table.foglio td.c-elab{background:#666;color:#7cff7c;font-weight:700;text-align:center;width:1%;padding:4px 3px;white-space:normal;line-height:1.1;font-size:12px}
 table.foglio td.c-elab.no{background:#ffd4f8;color:#000;font-weight:400}
+table.foglio td.c-elab.attesa{background:#fefdc9;color:#000;font-weight:400} /* senza numero: vuoto, giallo */
+table.foglio td.c-elab.chiusa{background:#b4ffb3;color:#14521f} /* chiusa: verde come il numero */
 table.foglio td.c-desc{background:#d9d9d9;color:#433dff;font-style:italic;text-align:center}
 table.foglio td.c-pz{color:#ff0000;text-align:center}
 table.foglio td.c-centro{text-align:center}
@@ -191,6 +193,7 @@ tr.riga-nuova td{padding:6px 6px;vertical-align:middle}
 tr.riga-nuova input,tr.riga-nuova select{background:rgba(255,255,255,.92);border:1px solid #9c9c9c;border-radius:6px;padding:6px 7px;font-size:13px;font-family:inherit;color:#000}
 tr.riga-nuova td.c-elab select{background:#666;color:#7cff7c;font-weight:700;border-color:#8a8a8a;width:66px;padding:5px 2px;font-size:12px}
 tr.riga-nuova td.c-elab.no select{background:#ffd4f8;color:#000;font-weight:400}
+tr.riga-nuova td.c-elab.attesa select{background:#fefdc9;color:#000;font-weight:400;border-color:#e3df9a}
 tr.riga-nuova td.c-desc,tr.riga-nuova td.c-tl input{font-style:italic}
 tr.riga-nuova select:disabled{opacity:.55}
 tr.riga-nuova .errato{border:2px solid var(--rosso)!important;background:#fff0f0!important}
@@ -945,7 +948,7 @@ function classeCella(k, r) {
   switch (k) {
     case 'scheda': c.push('c-scheda'); break;
     case 'numero': c.push('c-num'); if (r.stato_calc === 'Chiusa') c.push('chiusa'); break;
-    case 'stato_elab': c.push('c-elab'); if (nr) c.push('no'); break;
+    case 'stato_elab': c.push('c-elab'); if (nr) c.push('no'); else if (r.stato_calc === 'Chiusa') c.push('chiusa'); else if (!r.numero) c.push('attesa'); break; // giallo finché il magazzino non dà il numero, verde quando è chiusa
     case 'descrizione': c.push('c-desc'); break;
     case 'pz_ko': c.push('c-pz'); if (nr) c.push('nr'); else if (acc) c.push('acc'); break;
     case 'sku': c.push('c-centro', 'c-sku'); if (nr) c.push('nr'); break; // SKU in blu come la Descrizione
@@ -1091,7 +1094,7 @@ function cellaFoglio(r, k) {
   switch (k) {
     case 'stato': return r.stato_calc ? badgeStato(r.stato_calc) : '';
     case 'numero': return r._nuova ? '<span class="badge" style="background:#111;color:#fff">NUOVA</span>' : esc(r.numero ?? '');
-    case 'stato_elab': return esc(r.stato_elab || 'Si');
+    case 'stato_elab': return r.stato_elab === 'Non Richiedere' ? 'Non Richiedere' : r.stato_calc === 'Chiusa' ? 'Chiusa' : r.numero ? esc(r.stato_elab || 'Si') : ''; // vuoto finché non c'è il numero
     case 'componente': { const n = r.rinforzi ? r.rinforzi.split(' | ').length : 0;
       return esc(r.componente ?? '') + (n ? ` <span class="rinf-badge" title="Comprende: ${esc(r.rinforzi.split(' | ').join(', '))}">+${n} rinf.</span>` : ''); }
     case 'sku': return r.sku ? `<span class="bolla">${esc(r.sku)}</span>` : ''; // effetto bolla
@@ -1140,8 +1143,8 @@ function cellaNuovaBase(n, k) {
   const comps = S.compPerPf.get(n.sku) || [];
   switch (k) {
     case 'numero': return '<span class="badge-nuova">NUOVA</span>';
-    case 'stato_elab': return isMag() ? `<select data-f="stato_elab">${['Si', 'Non Richiedere'].map(x => `<option ${n.stato_elab === x ? 'selected' : ''}>${x}</option>`).join('')}</select>`
-      : `<span title="Gestito dal magazzino">${esc(n.stato_elab || 'Si')}</span>`;
+    case 'stato_elab': return isMag() ? `<select data-f="stato_elab" title="Vuoto finché il magazzino non assegna il numero">${[['Si', ''], ['Non Richiedere', 'Non Richiedere']].map(([v, l]) => `<option value="${v}" ${(n.stato_elab || 'Si') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`
+      : `<span title="Gestito dal magazzino: vuoto finché non assegna il numero">${n.stato_elab === 'Non Richiedere' ? 'Non Richiedere' : ''}</span>`;
     case 'data': return `<input type="date" data-f="data" value="${esc(n.data)}" max="${giorniFa(-7)}" style="width:118px;padding:6px 3px">`;
     case 'bollettino': return `<input data-f="bollettino" value="${esc(n.bollettino)}" style="min-width:60px">`;
     case 'conceria': return `<select data-f="conceria" style="min-width:80px">${opzioni(S.ana.concerie, n.conceria)}</select>`;
