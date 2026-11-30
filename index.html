@@ -1261,16 +1261,28 @@ function xLeggi(td) {
   if (td.dataset.k && td.closest('#an-tab')) { const x = (S.cache.ana || []).find(r => String(r.id) === td.parentElement.dataset.id); const v = x ? x[td.dataset.k] : ''; return v === null || v === undefined ? '' : typeof v === 'number' ? String(v).replace('.', ',') : String(v); }
   const el = xCampo(td); return el ? el.value : '';
 }
+// numeri incollati: «1.234,5» (Excel e tabelle dell'app), «1,234.5» (Excel in inglese), «0,0127», «0.0127» → sempre lo stesso numero
+function xNumero(v) {
+  let s = String(v ?? '').replace(/[\s\u00a0€%]/g, '');
+  if (!s) return null;
+  if (/^-?[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); // punto delle migliaia
+  else if (/^-?[1-9]\d{0,2}(,\d{3})+\.\d+$/.test(s)) s = s.replace(/,/g, '');
+  else s = s.replace(',', '.');
+  return /^-?(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : null;
+}
 function xScrivi(g, chiave, col, v) { // scrive come se l'avesse scritto l'utente (così valgono tutti i controlli della riga)
   const tr = $$(g.righeSel).find(t => t.dataset[g.chiave] === chiave); if (!tr) return false;
   const td = tr.cells[col]; if (!xOk(td)) return false;
-  if (g.tabella) { XPEND.push({ id: Number(chiave), campo: td.dataset.k, valore: String(v ?? '').trim() }); return true; } // si salva tutto insieme alla fine
+  if (g.tabella) { // si salva tutto insieme alla fine
+    let val = String(v ?? '').trim(); if (val && td.classList.contains('n')) { const n = xNumero(val); if (n !== null) val = String(n); }
+    XPEND.push({ id: Number(chiave), campo: td.dataset.k, valore: val }); return true;
+  }
   const el = xCampo(td); v = String(v ?? '').trim();
   if (el.tagName === 'SELECT') {
     const o = [...el.options].find(o => o.value === v) || [...el.options].find(o => o.textContent.trim().toLowerCase() === v.toLowerCase());
     if (!o) return false; v = o.value;
   } else if (el.type === 'date') { const m = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(v); if (m) v = `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`; if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return false; }
-  else if (el.type === 'number') v = v.replace(/\./g, '').replace(',', '.');
+  else if (v && (el.type === 'number' || el.inputMode === 'decimal')) { const n = xNumero(v); if (n !== null) v = el.type === 'number' ? String(n) : String(n).replace('.', ','); } // «1.234» copiato da una tabella = 1234, non 1,234
   el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
   return true;
 }
@@ -1383,7 +1395,7 @@ document.addEventListener('paste', e => {
   const ae = document.activeElement, dentro = ae && ae.closest && xGriglia(ae.closest('td'));
   if (!dentro && !(ae === document.body)) return;
   let t = (e.clipboardData || window.clipboardData).getData('text'); if (t == null) return;
-  t = t.replace(/\r/g, ''); if (t.endsWith('\n')) t = t.slice(0, -1);
+  t = t.replace(/\r/g, ''); if (t.endsWith('\n') && t !== S.xAppunti) t = t.slice(0, -1); // Excel aggiunge un a capo in fondo; copiato dall'app: anche l'ultima cella vuota si incolla
   const m = t.split('\n').map(r => r.split('\t')), I = xInt(), multi = I.r0 !== I.r1 || I.c0 !== I.c1 || !!(XS.extra && XS.extra.length), una = m.length === 1 && m[0].length === 1;
   if (una && !multi && ae && ae.matches('input, textarea')) return; // una sola cella: incolla normale nella casella
   e.preventDefault();
@@ -3473,13 +3485,14 @@ function disegnaCe() {
     else { const r = rigaCe(e.target); aggiungiCe({ n_materiale: r.n_materiale, padreUid: r.padreUid }, f); }
   });
   tb.addEventListener('paste', e => { // più righe/colonne copiate da Excel → riempie la griglia da qui in giù
+    if (e.defaultPrevented) return; // già incollato dalla griglia «come Excel»: incollare due volte spostava i valori (le celle vuote venivano saltate)
     const testo = (e.clipboardData || window.clipboardData).getData('text');
     if (!/[\t\n]/.test(testo.trim())) return;
     e.preventDefault();
     const f = e.target.dataset.f; if (!f || f === 'padre') return;
     ceFoto();
     const start = c.righe.indexOf(rigaCe(e.target)), col0 = CE_CAMPI.indexOf(f);
-    righeExcel(testo).forEach((cells, k) => {
+    testo.replace(/\r/g, '').replace(/\n+$/, '').split('\n').map(l => l.split('\t').map(x => x.trim())).forEach((cells, k) => { // le righe vuote restano vuote (non si saltano)
       let r = c.righe[start + k];
       if (!r) { r = nuovaRigaCe(); c.righe.push(r); }
       cells.forEach((v, j) => { const campo = CE_CAMPI[col0 + j]; if (campo) r[campo] = v; });
