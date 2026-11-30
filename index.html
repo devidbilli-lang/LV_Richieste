@@ -308,7 +308,8 @@ body.con-pannello main{padding-bottom:52vh}
 .gruppo{border:1px solid var(--bordo);border-radius:var(--r);margin-bottom:12px;background:#fff;overflow:hidden}
 .gruppo-testa{display:flex;gap:12px;align-items:center;padding:10px 12px;background:var(--ciano);border-bottom:1px solid var(--bordo);flex-wrap:wrap}
 .gruppo-testa b{font-size:15px}
-#el-lista .gruppo-testa .bolla{font-size:14px;padding:3px 12px}#el-lista .gruppo{border:2px solid var(--ciano-bordo)}#el-lista .gruppo-testa{background:#fff;border-bottom:2px solid var(--ciano-bordo)} /* testata bianca, bordo nel colore dell'app */#el-lista .bolla-rep{font-size:15px!important;font-weight:700}#el-lista .bolla-sku{color:#433dff}#el-lista .bolla-desc{font-weight:500}
+#el-lista .gruppo-testa .bolla{font-size:14px;padding:3px 12px}#el-lista .gruppo{border:2px solid var(--ciano-bordo)}#el-lista .gruppo-testa{background:color-mix(in srgb,var(--ciano) 40%,#fff);border-bottom:2px solid var(--ciano-bordo)} /* testata nel colore dell'app ma più chiaro, bordo nel colore dell'app */
+#el-lista tbody tr:nth-child(odd) td{background:#fff}#el-lista tbody tr:nth-child(even) td{background:#f0f0f0} /* righe alternate: bianca e grigia */#el-lista .bolla-rep{font-size:15px!important;font-weight:700}#el-lista .bolla-sku{color:#433dff}#el-lista .bolla-desc{font-weight:500}
 
 /* avanzamento */
 .cella-rep{border:1px dashed var(--bordo);background:#fff;border-radius:7px;padding:3px 7px;cursor:pointer;min-width:66px;font-size:12px;text-align:center}
