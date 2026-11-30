@@ -1452,6 +1452,39 @@ document.addEventListener('mousemove', e => {
   rsMostra();
 });
 document.addEventListener('mouseup', () => { rsTrascina = false; });
+/* trascinando la selezione (o il quadratino blu) oltre il bordo della tabella, la tabella scorre da sola come in Excel:
+   più ci si allontana dal bordo, più va veloce; se la tabella è già in fondo scorre la pagina */
+let autoW = null, autoP = null, autoRaf = 0;
+const autoAttivo = () => xTrascina || xRiempi || rsTrascina;
+document.addEventListener('mousedown', e => { autoW = e.button === 0 && e.target.closest ? e.target.closest('.tabwrap') : null; autoP = null; }, true);
+document.addEventListener('mousemove', e => {
+  if (!e.isTrusted || !autoW || !autoAttivo() || !(e.buttons & 1)) return;
+  autoP = { x: e.clientX, y: e.clientY };
+  if (!autoRaf) autoRaf = requestAnimationFrame(autoScorri);
+});
+document.addEventListener('mouseup', () => { autoP = null; if (autoRaf) cancelAnimationFrame(autoRaf); autoRaf = 0; });
+function autoBordi(w) { // zona della tabella in cui si vedono le righe (senza intestazione, totali e barra in alto)
+  const r = w.getBoundingClientRect(), th = w.querySelector('thead'), tf = w.querySelector('tfoot'), hd = document.querySelector('header');
+  return { su: Math.max(r.top + w.clientTop + (th ? th.offsetHeight : 0), hd ? hd.getBoundingClientRect().bottom : 0),
+    giu: Math.min(r.top + w.clientTop + w.clientHeight - (tf ? tf.offsetHeight : 0), window.innerHeight),
+    sx: Math.max(r.left + w.clientLeft, 0), dx: Math.min(r.left + w.clientLeft + w.clientWidth, window.innerWidth) };
+}
+function autoScorri() {
+  autoRaf = 0;
+  const w = autoW; if (!autoP || !w || !document.contains(w) || !autoAttivo()) return;
+  const { x, y } = autoP, b = autoBordi(w), M = 12, vel = d => Math.min(60, 3 + Math.round(d / 2)); // px per fotogramma
+  const vy = y > b.giu - M ? vel(y - b.giu + M) : y < b.su + M ? -vel(b.su + M - y) : 0;
+  const vx = x > b.dx - M ? vel(x - b.dx + M) : x < b.sx + M ? -vel(b.sx + M - x) : 0;
+  if (!vy && !vx) return; // dentro la tabella: riparte al prossimo movimento del mouse
+  const t0 = w.scrollTop, l0 = w.scrollLeft, y0 = window.scrollY;
+  if (vy) w.scrollTop += vy;
+  if (vx) w.scrollLeft += vx;
+  if (vy && w.scrollTop === t0) window.scrollBy(0, vy);
+  if (w.scrollTop === t0 && w.scrollLeft === l0 && window.scrollY === y0) return; // già al limite
+  const n = autoBordi(w); // la selezione arriva fino alla cella sotto il bordo
+  document.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, buttons: 1, clientX: Math.min(Math.max(x, n.sx + 2), n.dx - 2), clientY: Math.min(Math.max(y, n.su + 2), n.giu - 2) }));
+  autoRaf = requestAnimationFrame(autoScorri);
+}
 document.addEventListener('keydown', e => { // Ctrl+C sulle celle scelte (testo come si vede)
   if (!RS || !document.contains(RS.tb)) return;
   if (e.key === 'Escape') return rsPulisci();
