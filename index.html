@@ -254,6 +254,21 @@ table.foglio.tab-ce tr.ce-rinf td.ce-nome{padding-left:8px}
 .tab-ce tr.ce-nuova td:first-child{box-shadow:inset 5px 0 0 #111}
 /* componente principale con rinforzi: riga viola fino a TM (le celle calcolate un tono più scuro) */
 .tab-ce tr.ce-princ td:not(:last-child){background:#e3d9ff}
+/* Inserimento: spunte a sinistra per scegliere più righe ed eliminarle insieme */
+table.foglio th.c-selr,table.foglio td.c-selr{width:1%;padding:2px 7px!important;text-align:center}
+table.foglio th.c-selr input,table.foglio td.c-selr input{width:16px;height:16px;margin:0;cursor:pointer;accent-color:#e00000}
+table.foglio tr.sel-riga td{background-image:linear-gradient(rgba(224,0,0,.10),rgba(224,0,0,.10))}
+/* menu con ricerca (Componente, Motivazione): si scrive per cercare */
+.menu-ricerca{position:fixed;z-index:10050;background:#fff;border:1px solid #bdbdbd;border-radius:10px;box-shadow:0 12px 30px rgba(0,0,0,.2);display:flex;flex-direction:column;overflow:hidden;font-size:14px;font-style:normal}
+.menu-ricerca .mr-cerca{border:0;border-bottom:1px solid #e3e3e3;border-radius:0;padding:10px 12px;font:inherit;outline:none;width:100%;box-sizing:border-box}
+.menu-ricerca .mr-lista{overflow:auto;padding:4px 0}
+.menu-ricerca .mr-voce{padding:6px 12px;cursor:pointer;white-space:pre;display:flex;gap:12px;justify-content:space-between;align-items:baseline}
+.menu-ricerca .mr-voce.opz-princ{background:#e3d9ff;color:#3d2b7a;font-weight:600}
+.menu-ricerca .mr-voce:hover{background-image:linear-gradient(rgba(0,0,0,.05),rgba(0,0,0,.05))}
+.menu-ricerca .mr-voce.att{background:#2f6fd6;color:#fff}
+.menu-ricerca .mr-sub{color:#888;font-size:12px;font-weight:400;white-space:nowrap}
+.menu-ricerca .mr-voce.att .mr-sub{color:#dfe8ff}
+.menu-ricerca .mr-vuoto{padding:10px 12px;color:#888}
 option.opz-princ{background:#e3d9ff;color:#3d2b7a;font-weight:600} /* menu Componente: principali viola come nel Database */
 .tab-ce tr.ce-princ td.c-ro{background:#d2c4fb!important;color:#3d2b7a}
 .tab-ce tr.ce-princ input,.tab-ce tr.ce-princ select{border-color:#b9a6f5}
@@ -835,6 +850,7 @@ let ultimoScorrimento = 0, tmScorre = null;
   if (S.novita) { clearTimeout(tmScorre); tmScorre = setTimeout(() => { if (S.novita) aggiornaDaAltri(); }, 2700); } // fermo da un attimo: ora si aggiorna
 }, { capture: true, passive: true }));
 function staLavorando() {
+  if (MR) return true; // menu con ricerca aperto
   if (Date.now() - ultimoScorrimento < 2500) return true; // sta scorrendo: si aggiorna appena si ferma
   if ($('#velo') || $('#pop') || $('#pannello') || $('#riga-edit') || S.form) return true;
   if (S.nuove && S.nuove.length) return true;
@@ -1005,7 +1021,7 @@ function vistaFoglio() {
       <div class="spazio" style="flex:1"></div>
       ${isAdmin() ? `<button class="icona" onclick="ricalcolaCnsRighe()" title="Rifà la parte materiale del Totale € (CNS area, TDP ed €) con i dati attuali del Database. I minuti restano quelli registrati.">↻ Ricalcola CNS</button>` : ''}
       <button class="icona" onclick="esportaRighe()" title="Esporta CSV">⤓ CSV</button>
-      <span id="bn-box" style="margin-left:auto"></span>
+      <span id="bn-box" style="margin-left:auto;display:flex;align-items:center;gap:10px"></span>
     </div>
     ${testataFoglio()}
     <div id="r-tab"></div>
@@ -1106,7 +1122,7 @@ function cellaFoglio(r, k) {
   }
 }
 function rigaHtml(r, i, cols, extra = '') {
-  return `<tr ${extra} ondblclick="apriRiga(${i})">${cols.map(c => `<td data-k="${c[0]}" class="${c[2] === 'n' ? 'n ' : ''}${classeCella(c[0], r)}"${c[0] === 'note' && r.note ? ` title="${esc(r.note)}"` : ''}>${cellaFoglio(r, c[0])}</td>`).join('')}
+  return `<tr ${extra} ondblclick="apriRiga(${i})"><td class="c-selr no-print">${puoModificare(r) ? `<input type="checkbox" data-selr="${r.id}" ${selRighe().r.has(r.id) ? 'checked' : ''} title="Seleziona (Maiusc+clic: tutte quelle in mezzo)">` : ''}</td>${cols.map(c => `<td data-k="${c[0]}" class="${c[2] === 'n' ? 'n ' : ''}${classeCella(c[0], r)}"${c[0] === 'note' && r.note ? ` title="${esc(r.note)}"` : ''}>${cellaFoglio(r, c[0])}</td>`).join('')}
     <td style="white-space:nowrap"><button class="icona" title="Apri / modifica" onclick="apriRiga(${i})">✎</button></td></tr>`;
 }
 
@@ -1153,7 +1169,7 @@ function cellaNuovaBase(n, k) {
     case 'sku': return `<input data-f="sku" list="dl-articoli" value="${esc(n.sku)}" placeholder="Articolo" autocomplete="off" style="min-width:160px">`;
     case 'descrizione': return esc(S.art.get(n.sku) || '');
     case 'pz_ko': return `<input data-f="pz_ko" type="number" min="1" step="1" inputmode="numeric" value="${esc(n.pz_ko)}" style="width:56px;text-align:center">`;
-    case 'motivazione': return `<input data-f="motivazione" list="dl-motivazioni" value="${esc(n.motivazione)}" placeholder="Motivazione" style="min-width:150px">`;
+    case 'motivazione': return `<input data-f="motivazione" data-lista="dl-motivazioni" autocomplete="off" value="${esc(n.motivazione)}" placeholder="Motivazione" style="min-width:150px">`;
     case 'responsabilita': { const m = S.mot.get(String(n.motivazione || '').trim()); return esc(m ? m.resp || '' : ''); }
     case 'operatore': return `<input data-f="operatore" list="dl-operatori" value="${esc(n.operatore)}" style="min-width:110px">`;
     case 'materiale': return `<select data-f="materiale" style="min-width:90px">${opzioni(S.ana.materiali, n.materiale)}</select>`;
@@ -1170,7 +1186,7 @@ const AUTO_NUOVA = { scheda: 'È il reparto scelto in alto', numero: 'Lo assegna
   minuti: 'Si calcola al salvataggio', totale_eur: 'Si calcola al salvataggio', stato: 'Si calcola da solo' };
 function rigaNuovaHtml(n, j, cols) {
   const r = pseudoRiga(n);
-  return `<tr class="riga-3d riga-nuova" data-n="${j}">${cols.map(c => `<td data-k="${c[0]}" class="${c[2] === 'n' ? 'n ' : ''}${classeCella(c[0], r)}${AUTO_NUOVA[c[0]] ? ' c-auto' : ''}${OBBLIGATORI[c[0]] ? ' c-obbl' : ''}"${AUTO_NUOVA[c[0]] ? ` title="${AUTO_NUOVA[c[0]]}"` : OBBLIGATORI[c[0]] ? ' title="Obbligatorio"' : ''}>${cellaNuova(n, c[0])}</td>`).join('')}
+  return `<tr class="riga-3d riga-nuova" data-n="${j}"><td class="c-selr no-print"><input type="checkbox" data-seln="${j}" ${selRighe().n.has(n) ? 'checked' : ''} title="Seleziona (Maiusc+clic: tutte quelle in mezzo)"></td>${cols.map(c => `<td data-k="${c[0]}" class="${c[2] === 'n' ? 'n ' : ''}${classeCella(c[0], r)}${AUTO_NUOVA[c[0]] ? ' c-auto' : ''}${OBBLIGATORI[c[0]] ? ' c-obbl' : ''}"${AUTO_NUOVA[c[0]] ? ` title="${AUTO_NUOVA[c[0]]}"` : OBBLIGATORI[c[0]] ? ' title="Obbligatorio"' : ''}>${cellaNuova(n, c[0])}</td>`).join('')}
     <td style="white-space:nowrap"><button class="icona" title="Duplica questa riga con tutti i valori" onclick="duplicaNuova(${j})">⧉</button><button class="icona" title="Togli questa riga" onclick="togliNuova(${j})">✕</button></td></tr>`;
 }
 function ridisegnaNuoveFermo() { // ridisegna le righe senza perdere la posizione nella tabella
@@ -1421,6 +1437,148 @@ document.addEventListener('paste', e => {
   if (g.tabella) { if (n) xSalvaPend().then(k => k && toast(`Incollate e salvate ${k} celle`, 'ok')); return; }
   toast(n ? `Incollat${n === 1 ? 'a 1 cella' : 'e ' + n + ' celle'}` + (g.chiave === 'uid' ? ': ricorda di salvare' : '') : 'Niente da incollare: i valori non corrispondono alle voci delle caselle', n ? 'ok' : 'err');
 }, true);
+/* --- Inserimento: spunte a sinistra per scegliere più righe (Maiusc+clic = intervallo) ed eliminarle insieme --- */
+function selRighe() { return S.selR || (S.selR = { r: new Set(), n: new Set() }); }
+const chiaveSel = cb => cb.dataset.selr ? 'r' + cb.dataset.selr : 'n' + cb.dataset.seln;
+function segnaSel(cb, on) {
+  const s = selRighe(); cb.checked = on;
+  if (cb.dataset.selr) { const id = Number(cb.dataset.selr); on ? s.r.add(id) : s.r.delete(id); }
+  else { const n = S.nuove[Number(cb.dataset.seln)]; if (n) on ? s.n.add(n) : s.n.delete(n); }
+}
+function eventiSelRighe() {
+  const tab = $('#r-tab table'); if (!tab) return;
+  let ultimo = null;
+  tab.addEventListener('click', e => {
+    const tutte = () => $$('#r-tab input[data-selr], #r-tab input[data-seln]');
+    if (e.target.id === 'r-tutte') { tutte().forEach(x => segnaSel(x, e.target.checked)); return aggiornaSelRighe(); }
+    const cb = e.target.closest('input[data-selr], input[data-seln]'); if (!cb) return;
+    const l = tutte(), a = ultimo ? l.findIndex(x => chiaveSel(x) === ultimo) : -1, b = l.indexOf(cb);
+    if (e.shiftKey && a >= 0) l.slice(Math.min(a, b), Math.max(a, b) + 1).forEach(x => segnaSel(x, cb.checked)); else segnaSel(cb, cb.checked);
+    ultimo = chiaveSel(cb); aggiornaSelRighe();
+  });
+}
+function aggiornaSelRighe() {
+  const s = selRighe(), n = s.r.size + s.n.size, l = $$('#r-tab input[data-selr], #r-tab input[data-seln]'), t = $('#r-tutte');
+  l.forEach(cb => cb.closest('tr').classList.toggle('sel-riga', cb.checked));
+  if (t) { t.checked = l.length > 0 && l.every(x => x.checked); t.indeterminate = n > 0 && !t.checked; }
+  const box = $('#sel-righe'); if (!box) return;
+  box.classList.toggle('nascosto', !n);
+  box.innerHTML = n ? `<span class="sub" style="white-space:nowrap">${n} ${n === 1 ? 'riga selezionata' : 'righe selezionate'}</span><button class="btn peric" onclick="eliminaSelRighe()">Elimina</button><button class="btn" onclick="pulisciSelRighe()" title="Togli la selezione">✕</button>` : '';
+}
+function pulisciSelRighe() { S.selR = { r: new Set(), n: new Set() }; $$('#r-tab input[data-selr], #r-tab input[data-seln]').forEach(cb => { cb.checked = false; }); aggiornaSelRighe(); }
+async function eliminaSelRighe() {
+  const s = selRighe(), ids = [...s.r], nuove = S.nuove.filter(n => s.n.has(n)), tot = ids.length + nuove.length; if (!tot) return;
+  const parti = [ids.length ? `${ids.length} salvat${ids.length === 1 ? 'a' : 'e'}` : '', nuove.length ? `${nuove.length} non salvat${nuove.length === 1 ? 'a' : 'e'}` : ''].filter(Boolean).join(' e ');
+  if (!confirm(`Eliminare ${tot === 1 ? 'la riga selezionata' : 'le ' + tot + ' righe selezionate'} (${parti})?`)) return;
+  for (let j = S.nuove.length - 1; j >= 0; j--) if (s.n.has(S.nuove[j])) S.nuove.splice(j, 1);
+  if (nuove.length) salvaNuoveLocale();
+  let ok = 0; const err = [];
+  for (let i = 0; i < ids.length; i += 5) (await Promise.allSettled(ids.slice(i, i + 5).map(id => api('/api/righe/' + id, { method: 'DELETE' })))).forEach(x => x.status === 'fulfilled' ? ok++ : err.push(x.reason && x.reason.message));
+  S.selR = { r: new Set(), n: new Set() };
+  const fatte = ok + nuove.length;
+  if (fatte) toast(`Eliminat${fatte === 1 ? 'a 1 riga' : 'e ' + fatte + ' righe'}`, 'ok');
+  if (err.length) toast(`${err.length} ${err.length === 1 ? 'riga non eliminata' : 'righe non eliminate'}: ${err[0] || ''}`, 'err');
+  if (ids.length) ricaricaVista(); else disegnaRighe();
+}
+
+/* --- menu con ricerca (Inserimento: Componente e Motivazione, anche nella finestra della riga): si scrive per cercare,
+   frecce + Invio (o clic) per scegliere, Esc per chiudere --- */
+const MR_SEL = 'tr.riga-nuova select[data-f="componente"], tr.riga-nuova input[data-f="motivazione"], #e-comp, #e-mot';
+let MR = null;
+const mrNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+function mrVoci(el) {
+  if (el.tagName === 'SELECT') return [...el.options].filter(o => o.value !== '' && !o.disabled).map(o => ({ v: o.value, t: o.textContent, cls: o.className, sub: '' }));
+  const dl = document.getElementById(el.dataset.lista || ''); if (!dl) return [];
+  return [...dl.options].map(o => ({ v: o.value, t: o.value, cls: '', sub: (o.textContent || '').trim() }));
+}
+function mrApri(el, testo) {
+  mrChiudi();
+  const sel = el.tagName === 'SELECT', box = document.createElement('div');
+  box.className = 'menu-ricerca no-print';
+  box.innerHTML = (sel ? '<input class="mr-cerca" placeholder="Scrivi per cercare…" autocomplete="off" spellcheck="false">' : '') + '<div class="mr-lista"></div>';
+  document.body.appendChild(box);
+  MR = { el, box, sel, voci: mrVoci(el), lista: [], att: -1, cerca: sel ? box.querySelector('.mr-cerca') : el };
+  box.addEventListener('mousedown', e => { if (!e.target.closest('.mr-cerca')) e.preventDefault(); }); // il cursore resta dove si scrive
+  box.addEventListener('click', e => { const v = e.target.closest('.mr-voce'); if (v) mrScegli(Number(v.dataset.i)); });
+  if (sel) {
+    MR.cerca.value = testo || '';
+    MR.cerca.addEventListener('input', () => mrFiltra(MR.cerca.value));
+    MR.cerca.addEventListener('blur', () => setTimeout(() => { if (MR && MR.sel && MR.box === box && !box.contains(document.activeElement)) mrChiudi(); }, 0));
+  }
+  mrFiltra(sel ? MR.cerca.value : testo || '');
+  mrPosiziona();
+  if (sel) { MR.cerca.focus({ preventScroll: true }); const n = MR.cerca.value.length; MR.cerca.setSelectionRange(n, n); }
+}
+function mrFiltra(q) {
+  if (!MR) return;
+  const p = mrNorm(q).split(/\s+/).filter(Boolean), cur = MR.el.value;
+  MR.lista = MR.voci.filter(x => { const t = mrNorm(x.t + ' ' + x.sub); return p.every(w => t.includes(w)); }).slice(0, 400);
+  const esatta = MR.lista.findIndex(x => mrNorm(x.v) === mrNorm(q).trim());
+  MR.att = p.length ? (esatta >= 0 ? esatta : MR.lista.length ? 0 : -1) : MR.lista.findIndex(x => x.v === cur);
+  MR.box.querySelector('.mr-lista').innerHTML = MR.lista.length ? MR.lista.map((x, i) => `<div class="mr-voce ${x.cls || ''}${i === MR.att ? ' att' : ''}" data-i="${i}"><span>${esc(x.t)}</span>${x.sub ? `<span class="mr-sub">${esc(x.sub)}</span>` : ''}</div>`).join('')
+    : '<div class="mr-vuoto">Nessun risultato</div>';
+  mrVedi();
+}
+function mrVedi() { const a = MR && MR.box.querySelector('.mr-voce.att'); if (a) a.scrollIntoView({ block: 'nearest' }); }
+function mrMuovi(d) {
+  if (!MR || !MR.lista.length) return;
+  MR.att = Math.max(0, Math.min(MR.lista.length - 1, (MR.att < 0 ? -1 : MR.att) + d));
+  MR.box.querySelectorAll('.mr-voce').forEach((v, i) => v.classList.toggle('att', i === MR.att)); mrVedi();
+}
+function mrPosiziona() {
+  if (!MR) return;
+  if (!document.contains(MR.el)) return mrChiudi();
+  const r = MR.el.getBoundingClientRect(), b = MR.box, sotto = innerHeight - r.bottom, sopra = r.top;
+  const w = Math.min(Math.max(r.width, 320), 560, innerWidth - 16), giu = sotto >= 260 || sotto >= sopra;
+  b.style.width = w + 'px'; b.style.left = Math.max(8, Math.min(r.left, innerWidth - w - 8)) + 'px';
+  b.querySelector('.mr-lista').style.maxHeight = Math.max(120, Math.min(360, (giu ? sotto : sopra) - 16 - (MR.sel ? 42 : 0))) + 'px';
+  if (giu) { b.style.top = (r.bottom + 3) + 'px'; b.style.bottom = ''; } else { b.style.bottom = (innerHeight - r.top + 3) + 'px'; b.style.top = ''; }
+}
+function mrChiudi(rifocus) {
+  if (!MR) return; const { el, box, sel } = MR; MR = null; box.remove();
+  if (rifocus && sel && document.contains(el)) el.focus({ preventScroll: true });
+}
+function mrScegli(i) {
+  if (!MR) return; const x = MR.lista[i], el = MR.el, sel = MR.sel; mrChiudi(); if (!x || !document.contains(el)) return;
+  if (sel) el.focus({ preventScroll: true });
+  el.value = x.v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+let mrGiu = null; // dove si è premuto il mouse: il menu si apre al rilascio, se non si è trascinato (trascinando si scelgono celle)
+document.addEventListener('mousedown', e => {
+  if (MR && !MR.box.contains(e.target) && e.target !== MR.el) mrChiudi();
+  const el = e.button === 0 && e.target.closest ? e.target.closest(MR_SEL) : null;
+  mrGiu = el && !el.disabled && !e.shiftKey && !e.ctrlKey && !e.metaKey ? { el, x: e.clientX, y: e.clientY } : null;
+  if (mrGiu && el.tagName === 'SELECT') e.preventDefault(); // niente menu del browser: si apre quello con la ricerca
+}, true);
+document.addEventListener('mouseup', e => { // (non «click»: se la riga si allarga mentre si clicca, il clic finisce su un'altra cella)
+  const g = mrGiu; mrGiu = null; if (!g || e.button !== 0 || Math.abs(e.clientX - g.x) > 6 || Math.abs(e.clientY - g.y) > 6 || !document.contains(g.el)) return;
+  if (MR && MR.el === g.el) { if (MR.sel) mrChiudi(true); return; }
+  if (g.el.tagName === 'SELECT') g.el.focus({ preventScroll: true });
+  mrApri(g.el, '');
+}, true);
+document.addEventListener('input', e => {
+  const el = e.target; if (!e.isTrusted || el.tagName !== 'INPUT' || !el.matches(MR_SEL)) return;
+  if (MR && MR.el === el) mrFiltra(el.value); else mrApri(el, el.value);
+}, true);
+document.addEventListener('keydown', e => {
+  if (MR && e.target === MR.cerca) {
+    const k = e.key, ferma = () => { e.preventDefault(); e.stopPropagation(); };
+    if (k === 'ArrowDown' || k === 'ArrowUp') { ferma(); mrMuovi(k === 'ArrowDown' ? 1 : -1); }
+    else if (k === 'PageDown' || k === 'PageUp') { ferma(); mrMuovi(k === 'PageDown' ? 8 : -8); }
+    else if (k === 'Enter') { ferma(); if (MR.att >= 0) mrScegli(MR.att); else mrChiudi(true); }
+    else if (k === 'Escape') { ferma(); mrChiudi(true); }
+    else if (k === 'Tab') { if (MR.att >= 0 && (MR.sel ? MR.cerca.value.trim() : MR.el.value.trim())) mrScegli(MR.att); else mrChiudi(true); } // il Tab prosegue alla casella dopo
+    else if (MR.sel) e.stopPropagation(); // si scrive nella ricerca: niente scorciatoie della tabella
+    return;
+  }
+  const el = e.target; if (!el.matches || !el.matches(MR_SEL) || el.disabled || e.ctrlKey || e.metaKey) return;
+  if (el.tagName === 'SELECT') {
+    if (e.key.length === 1 && e.key !== ' ' && !e.altKey) { e.preventDefault(); mrApri(el, e.key); } // si inizia a scrivere: si apre la ricerca con quella lettera
+    else if (e.key === 'ArrowDown' || e.key === ' ' || e.key === 'F4') { e.preventDefault(); mrApri(el, ''); }
+  } else if (e.key === 'ArrowDown') { e.preventDefault(); mrApri(el, ''); }
+}, true);
+document.addEventListener('scroll', e => { if (MR && !(e.target.closest && e.target.closest('.menu-ricerca'))) requestAnimationFrame(mrPosiziona); }, true);
+window.addEventListener('resize', () => { if (MR) mrPosiziona(); });
 // --- Somma delle celle scelte (come la barra di stato di Excel): in ogni tabella, anche nelle celle che non si modificano ---
 let RS = null, rsTrascina = false;
 const rsTd = el => { const td = el && el.closest && el.closest('td'); return td && td.closest('.tabwrap table') && !td.closest('thead, tfoot') ? td : null; };
@@ -1645,21 +1803,22 @@ function disegnaRighe() {
   $('#r-info').textContent = t.n ? `${fmtN(t.n)} righe · ${fmtN(t.pz)} pz` : '';
   const nuova = S.nuove.length > 0;
   const segnaposto = S.nuove.map((n, j) => rigaNuovaHtml(n, j, cols)).join('');
-  const spazio = nuova ? `<tr class="spazio-3d"><td colspan="${cols.length + 1}"></td></tr>` : '';
+  const spazio = nuova ? `<tr class="spazio-3d"><td colspan="${cols.length + 2}"></td></tr>` : '';
   const corpo = righe.map((r, i) => rigaHtml(r, i, cols, S.form && S.form.cont === '#pannello' && S.form.id === r.id ? 'id="riga-edit" class="riga-3d"' : '')).join('');
   const vuota = !righe.length && !nuova;
   const freccia = k => f.ord === k ? `<span class="freccia">${f.dir === 'asc' ? '▲' : '▼'}</span>` : '<span class="freccia spenta">▲▼</span>';
-  $('#r-tab').innerHTML = `<div class="tabwrap tab-alta"><table class="foglio"><thead><tr>${cols.map(c => `<th class="ord ${c[2] === 'n' ? 'n ' : ''}${classeTh(c[0])}" onclick="ordina('${c[0]}')" title="${c[0] === 'stato_elab' ? 'Stato Elaborazione · ' : ''}Ordina">${c[0] === 'numero' ? 'Codice<br>Richiesta' : c[0] === 'stato_elab' ? 'Stato<br>Elab.' : c[1]}${freccia(c[0])}</th>`).join('')}<th></th></tr></thead>
-    <tbody>${vuota ? `<tr><td colspan="${cols.length + 1}" class="vuoto">${puoAggiungere() ? 'Nessuna riga in questo periodo. Premi <b>+</b> per aggiungerne una.' : 'Nessuna riga. Scegli un reparto per aggiungere righe.'}</td></tr>`
+  $('#r-tab').innerHTML = `<div class="tabwrap tab-alta"><table class="foglio"><thead><tr><th class="c-selr no-print"><input type="checkbox" id="r-tutte" title="Seleziona tutte le righe che puoi eliminare"></th>${cols.map(c => `<th class="ord ${c[2] === 'n' ? 'n ' : ''}${classeTh(c[0])}" onclick="ordina('${c[0]}')" title="${c[0] === 'stato_elab' ? 'Stato Elaborazione · ' : ''}Ordina">${c[0] === 'numero' ? 'Codice<br>Richiesta' : c[0] === 'stato_elab' ? 'Stato<br>Elab.' : c[1]}${freccia(c[0])}</th>`).join('')}<th></th></tr></thead>
+    <tbody>${vuota ? `<tr><td colspan="${cols.length + 2}" class="vuoto">${puoAggiungere() ? 'Nessuna riga in questo periodo. Premi <b>+</b> per aggiungerne una.' : 'Nessuna riga. Scegli un reparto per aggiungere righe.'}</td></tr>`
       : (f.dir === 'asc' ? corpo + segnaposto + spazio : spazio + segnaposto + corpo)}</tbody></table></div>
     ${righe.length < t.n ? `<div style="text-align:center;margin:12px"><button class="btn" onclick="cercaRighe(true)">Carica altre ${fmtN(Math.min(500, t.n - righe.length))}</button></div>` : ''}
 `;
   document.body.classList.toggle('con-nuove', nuova);
   const bnb = $('#bn-box'); // righe nuove: Annulla/Salva in alto a destra, nella barra dei filtri (niente barra bianca in fondo)
-  if (bnb) bnb.innerHTML = nuova ? `<span class="riga-flex no-print" id="barra-nuove" style="gap:8px;flex-wrap:nowrap"><span id="bn-testo" class="sub" style="white-space:nowrap"></span>
-      <button class="btn" onclick="annullaNuove()">Annulla</button><button class="btn prim" id="bn-salva" onclick="salvaNuove()">Salva</button></span>` : '';
+  { const s = selRighe(), ids = new Set(righe.map(r => r.id)); [...s.r].forEach(id => { if (!ids.has(id)) s.r.delete(id); }); [...s.n].forEach(n => { if (!S.nuove.includes(n)) s.n.delete(n); }); } // selezione: solo righe ancora in tabella
+  if (bnb) bnb.innerHTML = '<span id="sel-righe" class="riga-flex no-print nascosto" style="gap:8px;flex-wrap:nowrap;margin-right:10px"></span>' + (nuova ? `<span class="riga-flex no-print" id="barra-nuove" style="gap:8px;flex-wrap:nowrap"><span id="bn-testo" class="sub" style="white-space:nowrap"></span>
+      <button class="btn" onclick="annullaNuove()">Annulla</button><button class="btn prim" id="bn-salva" onclick="salvaNuove()">Salva</button></span>` : '');
   if ($('#r-scheda')) $('#r-scheda').disabled = nuova; // le righe nuove appartengono alla scheda scelta
-  eventiNuove(); aggiornaBarraNuove();
+  eventiNuove(); aggiornaBarraNuove(); eventiSelRighe(); aggiornaSelRighe();
   if (S.form && S.form.cont === '#pannello') { anteprima(); adattaTabella(); }
 }
 function puoModificare(r) { return isMag() || (r.scheda === S.profilo.nome && !r.numero); }
@@ -1750,7 +1909,7 @@ function formRiga(r, pre) {
       <label class="campo largo">Codice articolo<span class="obbl">*</span><input id="e-art" list="dl-articoli" value="${esc(pf ? pf + ' — ' + (S.art.get(pf) || '') : '')}" placeholder="Codice PF o descrizione…" autocomplete="off" ${ro}></label>
       <label class="campo largo">Componente<span class="obbl">*</span><select id="e-comp" ${dis || (pf ? '' : 'disabled')}>${opzioniComponenti(pf, d.componente)}</select></label>
       <label class="campo">Pz KO<span class="obbl">*</span><input type="number" min="0" step="1" id="e-pz" value="${esc(d.pz_ko ?? '')}" ${ro}></label>
-      <label class="campo largo">Motivazione<span class="obbl">*</span><input id="e-mot" list="dl-motivazioni" value="${esc(d.motivazione || '')}" placeholder="Cerca motivazione…" ${ro}><span class="sub" id="e-motinfo" style="font-weight:500">${infoMot(d.motivazione)}</span></label>
+      <label class="campo largo">Motivazione<span class="obbl">*</span><input id="e-mot" data-lista="dl-motivazioni" autocomplete="off" value="${esc(d.motivazione || '')}" placeholder="Cerca motivazione…" ${ro}><span class="sub" id="e-motinfo" style="font-weight:500">${infoMot(d.motivazione)}</span></label>
       <label class="campo">Operatore<input id="e-op" list="dl-operatori" value="${esc(d.operatore || '')}" placeholder="Cerca…" ${ro}></label>
       <label class="campo">Materiale richiesto<select id="e-mat" ${dis}>${opzioni(S.ana.materiali, d.materiale)}</select></label>
       <label class="campo"${isMag() ? '' : ' title="Gestito dal magazzino"'}>Stato elaborazione<select id="e-stato" ${isMag() ? dis : 'disabled'}><option ${d.stato_elab !== 'Non Richiedere' ? 'selected' : ''}>Si</option><option ${d.stato_elab === 'Non Richiedere' ? 'selected' : ''}>Non Richiedere</option></select></label>
@@ -1787,7 +1946,7 @@ function formRiga(r, pre) {
   const box = $(cont);
   box.addEventListener('input', anteprima); box.addEventListener('change', anteprima);
   // Invio salva solo dai campi senza elenco a tendina (negli altri serve a scegliere il suggerimento)
-  $$(cont + ' input:not([list])').forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#e-ok').click(); } }));
+  $$(cont + ' input:not([list]):not([data-lista])').forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#e-ok').click(); } }));
   if (nuova) setTimeout(() => (pf ? (d.componente ? $('#e-pz') : $('#e-comp')) : $('#e-art')).focus({ preventScroll: true }), 60);
 }
 function leggiForm() {
