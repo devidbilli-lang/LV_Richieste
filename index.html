@@ -1475,7 +1475,7 @@ function aggiornaSelRighe() {
   if (t) { t.checked = l.length > 0 && l.every(x => x.checked); t.indeterminate = n > 0 && !t.checked; }
   const box = $('#sel-righe'); if (!box) return;
   box.classList.toggle('nascosto', !n);
-  box.innerHTML = n ? `<span class="sub" style="white-space:nowrap">${n} ${n === 1 ? 'riga selezionata' : 'righe selezionate'}</span><button class="btn peric" onclick="eliminaSelRighe()">Elimina</button><button class="btn" onclick="pulisciSelRighe()" title="Togli la selezione">✕</button>` : '';
+  box.innerHTML = n ? `<span class="sub" style="white-space:nowrap">${n} ${n === 1 ? 'riga selezionata' : 'righe selezionate'}</span>${s.r.size && isAdmin() ? `<button class="btn" id="sel-ricalcola" onclick="ricalcolaSelRighe()" title="Rifà minuti ed € delle righe salvate selezionate con i dati attuali del Database (secondi dei reparti, CNS, €): utile dopo aver completato i componenti">↻ Ricalcola minuti</button>` : ''}<button class="btn peric" onclick="eliminaSelRighe()">Elimina</button><button class="btn" onclick="pulisciSelRighe()" title="Togli la selezione">✕</button>` : '';
 }
 function pulisciSelRighe() { S.selR = { r: new Set(), n: new Set() }; $$('#r-tab input[data-selr], #r-tab input[data-seln]').forEach(cb => { cb.checked = false; }); aggiornaSelRighe(); }
 async function eliminaSelRighe() {
@@ -1491,6 +1491,22 @@ async function eliminaSelRighe() {
   if (fatte) toast(`Eliminat${fatte === 1 ? 'a 1 riga' : 'e ' + fatte + ' righe'}`, 'ok');
   if (err.length) toast(`${err.length} ${err.length === 1 ? 'riga non eliminata' : 'righe non eliminate'}: ${err[0] || ''}`, 'err');
   if (ids.length) ricaricaVista(); else disegnaRighe();
+}
+
+// ↻ Ricalcola minuti: le righe salvate scelte si ricalcolano con il Database di adesso (es. componenti completati dopo l'inserimento)
+async function ricalcolaSelRighe() {
+  if (!isAdmin()) return; // solo l'amministratore
+  const s = selRighe(), ids = [...s.r];
+  if (!ids.length) return toast('Scegli almeno una riga salvata: le righe nuove si calcolano quando le salvi', 'err');
+  if (!confirm(`Ricalcolare minuti ed € di ${ids.length === 1 ? '1 riga' : ids.length + ' righe'} con i dati attuali del Database (secondi dei reparti, CNS, €)?`)) return;
+  const prima = new Map(S.cache.righe.filter(r => s.r.has(r.id)).map(r => [r.id, [minTot(r), Number(r.totale_eur) || 0]]));
+  const b = $('#sel-ricalcola'); if (b) { b.disabled = true; b.textContent = 'Ricalcolo…'; }
+  let ok = 0; const err = [];
+  for (let i = 0; i < ids.length; i += 5) (await Promise.allSettled(ids.slice(i, i + 5).map(id => api('/api/righe/' + id, { method: 'PUT', body: { ricalcola: true } })))).forEach(x => x.status === 'fulfilled' ? ok++ : err.push(x.reason && x.reason.message));
+  await cercaRighe();
+  const cambiate = S.cache.righe.filter(r => prima.has(r.id) && (Math.abs(minTot(r) - prima.get(r.id)[0]) > 0.001 || Math.abs((Number(r.totale_eur) || 0) - prima.get(r.id)[1]) > 0.005)).length;
+  if (ok) toast(`Ricalcolat${ok === 1 ? 'a 1 riga' : 'e ' + ok + ' righe'}: ${cambiate ? `${cambiate} con minuti o € cambiati` : 'nessun valore cambiato'}`, 'ok');
+  if (err.length) toast(`${err.length} ${err.length === 1 ? 'riga non ricalcolata' : 'righe non ricalcolate'}: ${err[0] || ''}`, 'err');
 }
 
 /* --- menu con ricerca (Inserimento: Componente e Motivazione, anche nella finestra della riga): si scrive per cercare,
