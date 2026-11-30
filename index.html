@@ -539,6 +539,7 @@ table.tab-tutti tr.tt-princ td.rep-taglio{color:#0b4fa8}table.tab-tutti tr.tt-pr
 .tab-ce tr.ce-trascinata{opacity:.4}
 .tab-ce tr.ce-drop-su td{box-shadow:inset 0 3px 0 #2f80ed}
 .tab-ce tr.ce-drop-giu td{box-shadow:inset 0 -3px 0 #2f80ed}
+body.tab-fissa #vista .tabwrap:not(.no-adatta){max-height:var(--h-tab,70vh)} /* tabella principale a tutto schermo: intestazioni ferme */
 </style>
 </head>
 <body>
@@ -822,7 +823,15 @@ const RICARICA_VISTA = {
   responsabilita: () => caricaResponsabilita(),
   analytics: () => caricaAnalytics(),
 };
+// mentre si scorre una tabella l'aggiornamento dagli altri aspetta: ridisegnarla a metà dello scorrimento la faceva saltare
+let ultimoScorrimento = 0, tmScorre = null;
+['wheel', 'touchmove', 'scroll'].forEach(t => document.addEventListener(t, e => {
+  if (t === 'scroll' && !(e.target && e.target !== document && e.target.closest && e.target.closest('#vista'))) return;
+  ultimoScorrimento = Date.now();
+  if (S.novita) { clearTimeout(tmScorre); tmScorre = setTimeout(() => { if (S.novita) aggiornaDaAltri(); }, 2700); } // fermo da un attimo: ora si aggiorna
+}, { capture: true, passive: true }));
 function staLavorando() {
+  if (Date.now() - ultimoScorrimento < 2500) return true; // sta scorrendo: si aggiorna appena si ferma
   if ($('#velo') || $('#pop') || $('#pannello') || $('#riga-edit') || S.form) return true;
   if (S.nuove && S.nuove.length) return true;
   const a = document.activeElement;
@@ -836,8 +845,12 @@ async function aggiornaDaAltri() {
   if (!f) { S.novita = false; return; }
   if (staLavorando()) return; // si riprova al prossimo controllo
   S.novita = false;
-  const vista = S.vista, sel = '#vista .tabwrap, #vista .da-scroll', pos = $$(sel).map(w => [w.scrollTop, w.scrollLeft]), y = window.scrollY;
-  try { await f(); } catch (e) { return; }
+  // posizione di scorrimento: si segue anche mentre i dati arrivano, così si torna dove si è adesso e non dove si era all'inizio
+  const vista = S.vista, sel = '#vista .tabwrap, #vista .da-scroll', leggi = () => $$(sel).map(w => [w.scrollTop, w.scrollLeft]);
+  let pos = leggi(), y = window.scrollY;
+  const segui = e => { if (S.vista === vista && (e.target === document || (e.target.matches && e.target.matches(sel)))) { pos = leggi(); y = window.scrollY; } };
+  document.addEventListener('scroll', segui, true);
+  try { await f(); } catch (e) { return; } finally { document.removeEventListener('scroll', segui, true); }
   if (S.vista !== vista) return;
   $$(sel).forEach((w, i) => { if (pos[i]) { w.scrollTop = pos[i][0]; w.scrollLeft = pos[i][1]; } });
   window.scrollTo(0, y);
@@ -3508,6 +3521,7 @@ async function caricaAna(offset = 0, opz = {}) {
     const cfg = TAB[t];
     $('#an-info').textContent = `${fmtN(r.totale)} record${r.totale > 200 ? ` · ${offset + 1}-${offset + r.righe.length}` : ''}`;
     S.filtri.anaTot = r.totale; S.filtri.anaOff = offset;
+    const w1 = $('#an-tab .tabwrap'); if (pos && w1) { pos.t = w1.scrollTop; pos.l = w1.scrollLeft; pos.y = window.scrollY; } // dove si è adesso (mentre si aspettavano i dati si può aver scorso)
     $('#an-tab').innerHTML = `<div class="tabwrap tab-alta"><table><thead><tr><th class="c-sel"><input type="checkbox" id="an-tutti" title="Seleziona tutte le righe della pagina"></th>${cfg.c.map(c => `<th class="ord ${c[2] === 'n' ? 'n' : ''} ${c[2] === 'ro' ? 'c-ro' : ''}" onclick="ordinaAna('${c[0]}')" title="${c[2] === 'ro' ? 'Calcolata: non si modifica · ' : ''}Ordina">${c[1]}${S.filtri.anaOrd === c[0] ? `<span class="freccia">${S.filtri.anaDir === 'desc' ? '▼' : '▲'}</span>` : '<span class="freccia spenta">▲▼</span>'}</th>`).join('')}<th></th></tr></thead>
       <tbody>${r.righe.map((x, i) => `<tr data-id="${x.id}" class="${S.selAna.has(x.id) ? 'sel' : ''}"><td class="c-sel"><input type="checkbox" data-sel="${x.id}" ${S.selAna.has(x.id) ? 'checked' : ''}></td>${cfg.c.map(c => `<td data-k="${c[0]}"${c[2] !== 'ro' && !(NON_COPIABILI[t] || []).includes(c[0]) ? ' data-ed="1"' : ''} class="${c[2] === 'n' ? 'n' : ''} ${c[2] === 'ro' ? 'c-ro' : ''}">${c[2] === 'n' ? (c[0] === 'cns_area' ? fmtCns(x[c[0]]) : fmtN(x[c[0]])) : esc(x[c[0]] ?? '')}</td>`).join('')}
         <td><button class="icona" onclick="editAna(${i})">✎</button></td></tr>`).join('')}</tbody></table></div>
@@ -3824,17 +3838,20 @@ avvia();
 /* --- intestazioni sempre visibili: la tabella principale di ogni sezione riempie lo schermo e scorre al suo interno,
    così barra in alto, schede, filtri e testata restano fermi (sezioni con più tabelle: scorre la pagina come prima) --- */
 let adattaRaf = 0;
+// l'altezza va in una variabile CSS: una tabella appena ridisegnata ha già la sua altezza, così la posizione di scorrimento
+// salvata prima del ridisegno si ripristina subito (prima la tabella tornava in cima)
 function adattaTabelle() {
   adattaRaf = 0;
   const v = document.getElementById('vista'); if (!v) return;
-  const tutte = [...v.querySelectorAll('.tabwrap')], vis = tutte.filter(w => w.offsetParent && !w.closest('.no-adatta, details'));
-  for (const w of tutte) if (w.dataset.adatta && !vis.includes(w)) { w.style.maxHeight = ''; delete w.dataset.adatta; }
-  if (vis.length !== 1 || window.matchMedia('print').matches) { for (const w of vis) if (w.dataset.adatta) { w.style.maxHeight = ''; delete w.dataset.adatta; } return; }
+  for (const w of v.querySelectorAll('.tabwrap[data-adatta]')) { w.style.maxHeight = ''; delete w.dataset.adatta; } // versione precedente
+  const vis = [...v.querySelectorAll('.tabwrap')].filter(w => w.offsetParent && !w.closest('.no-adatta, details'));
+  if (vis.length !== 1 || window.matchMedia('print').matches) { document.body.classList.remove('tab-fissa'); return; }
   const w = vis[0], r = w.getBoundingClientRect(), su = r.top + window.scrollY;
-  const dopo = Math.max(0, document.documentElement.scrollHeight - (r.bottom + window.scrollY)); // quello che c'è sotto la tabella (barra Salva…)
-  const h = Math.max(260, Math.floor(window.innerHeight - su - Math.min(dopo, 120) - 8));
-  const ora = parseFloat(w.style.maxHeight) || 0;
-  if (!ora || Math.abs(ora - h) > 20) { w.style.maxHeight = h + 'px'; w.dataset.adatta = '1'; } // piccoli cambi sotto la tabella: non si muove
+  const dopo = Math.max(0, document.documentElement.scrollHeight - (r.bottom + window.scrollY)); // quello che c'è sotto la tabella
+  const hh = Math.max(260, Math.floor(window.innerHeight - su - Math.min(dopo, 120) - 8));
+  const ora = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--h-tab')) || 0;
+  if (!ora || Math.abs(ora - hh) > 20) document.documentElement.style.setProperty('--h-tab', hh + 'px'); // piccoli cambi: la tabella non si muove
+  document.body.classList.add('tab-fissa');
 }
 const chiediAdatta = () => { if (!adattaRaf) adattaRaf = requestAnimationFrame(adattaTabelle); };
 window.addEventListener('resize', chiediAdatta);
