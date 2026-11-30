@@ -908,6 +908,7 @@ function mostraApp() {
 }
 function vai(v) {
   if (!voci().some(x => x[0] === v)) v = voci()[0][0];
+  memDb(); // uscendo dal Database si ricorda dov'era
   if ($('#pannello')) chiudiForm();
   S.form = null;
   S.vista = v; store.set('rlv_vista_' + S.profilo.nome, v);
@@ -2556,9 +2557,22 @@ const TAB = {
   items_bc: { t: 'Items BC', c: [['item_brand', 'Brand'], ['codice', 'Codice'], ['descrizione', 'Descrizione'], ['prezzo', 'Prezzo', 'n'], ['um', 'UM'], ['tipo_categoria', 'Tipo categoria'],
     ['categoria', 'Categoria'], ['brand_categoria', 'Brand categoria'], ['collezione', 'Collezione']] },
 };
+// Database: ogni scheda si ricorda ricerca, ordine, pagina e posizione nella tabella; tornandoci (da un'altra scheda o da un'altra sezione) si riparte da lì
+function memDb() {
+  if (S.vista !== 'anagrafiche' || !$('#an-corpo')) return;
+  const t = S.filtri.anaTab || 'componenti', w = $$('#an-corpo .tabwrap').find(x => x.offsetParent);
+  const m = (S.dbMem = S.dbMem || {})[t] = { top: w ? w.scrollTop : 0, left: w ? w.scrollLeft : 0, y: window.scrollY };
+  if (t === 'componenti') { m.modo = S.ceModo; if (S.ceModo === 'tutti' && S.ct && S.ct.lista) { m.inizio = S.ct.inizio || 0; m.mostrate = S.ct.mostrate || 0; } }
+  else if (TAB[t]) Object.assign(m, { q: S.filtri.anaQ || '', ord: S.filtri.anaOrd || '', dir: S.filtri.anaDir || '', off: S.filtri.anaOff || 0 });
+}
+function posDb(w, m) { // la tabella torna dov'era (una volta sola: dopo vale la posizione nuova)
+  if (!w || !m || m.top == null) return;
+  adattaTabelle(); w.scrollTop = m.top; w.scrollLeft = m.left; window.scrollTo(0, m.y || 0); delete m.top;
+}
 function cambiaTabDb(k) {
   if (S.filtri.anaTab === 'componenti' && S.ce && S.ce.modificato && k !== 'componenti' && !confirm(`Le modifiche a ${S.ce.pf} non sono salvate. Uscire comunque?`)) return;
-  S.filtri.anaTab = k; S.filtri.anaQ = ''; S.filtri.anaOrd = ''; vistaAnagrafiche(); inviaPresenza();
+  memDb(); const m = (S.dbMem || {})[k] || {}; // ogni scheda riparte con la sua ricerca, il suo ordine e dove era rimasta
+  S.filtri.anaTab = k; S.filtri.anaQ = m.q || ''; S.filtri.anaOrd = m.ord || ''; S.filtri.anaDir = m.dir || ''; vistaAnagrafiche(); inviaPresenza();
 }
 /* --- Database › Schede tempi: si carica la scheda tempi ufficiale (Excel), si prendono le colonne A, I, J, K del foglio
    della fase (Componente, N°Componenti, Coeff. [s], TC [s]) e si calcola il Totale come nel foglio «Formula per schede tempi»:
@@ -2829,7 +2843,7 @@ function vistaAnagrafiche() {
   $('#vista').innerHTML = `<div class="db-testa"><div class="sotto-tab">${Object.entries(TAB).map(([k, v]) => `<button class="${k === t ? 'att' : ''}" onclick="cambiaTabDb('${k}')">${v.t}</button>${k === 'componenti' && isAdmin() ? `<button class="${t === 'schede_tempi' ? 'att' : ''}" onclick="cambiaTabDb('schede_tempi')">Schede tempi</button>` : ''}`).join('')}</div>
     <div id="an-extra" class="riga-flex"></div></div><div id="an-corpo"></div>`;
   if (t === 'componenti') return vistaComponentiDb();
-  if (t === 'schede_tempi') { $('#an-corpo').innerHTML = ''; return vistaSchedeTempi(); }
+  if (t === 'schede_tempi') { $('#an-corpo').innerHTML = ''; vistaSchedeTempi(); return posDb($$('#an-corpo .tabwrap').find(x => x.offsetParent), (S.dbMem || {}).schede_tempi); }
   // ordine: 1 ricerca · 2 articolo per importare la distinta · 3 tipologia · 4 ultima riga
   $('#an-extra').innerHTML = `<input id="an-q" placeholder="Cerca…" value="${esc(S.filtri.anaQ || '')}" style="width:200px"><button class="btn" onclick="caricaAna()">Cerca</button>
       ${t === 'distinta' ? `<input id="an-pf" list="dl-art-db" placeholder="Articolo: Codice PF o descrizione…" value="${esc(S.filtri.dibaPf || '')}" style="width:260px" autocomplete="off">
@@ -2858,7 +2872,8 @@ function vistaAnagrafiche() {
     $('#an-pf').addEventListener('change', scegli);
     $('#an-pf').addEventListener('keydown', e => { if (e.key === 'Enter') scegli(); });
   }
-  caricaAna();
+  const m = (S.dbMem || {})[t];
+  if (m && m.top != null) caricaAna(m.off || 0, { pos: m }); else caricaAna();
 }
 /* --- Database › Items BC: prezzi da Power BI ogni notte --- */
 const CAMPI_PBI = [['codice', 'Codice *', /\b(no|codice|item|articolo)\b/i], ['prezzo', 'Prezzo *', /prezz|price|cost/i], ['descrizione', 'Descrizione', /descr/i],
@@ -3096,8 +3111,10 @@ function mancantiCe(c, conRinforzi) { // conRinforzi: principale con rinforzi �
 }
 async function caricaTuttiCe(daCache) {
   S.ct = S.ct || { q: '', vedi: 'tutti', pag: 0 };
-  if (daCache && S.ct.righe) { disegnaTuttiCe(); ripristinaTuttiCe(); return; } // ritorno con «Annulla modifiche»: niente da ricaricare
-  if ($('#ce-elenco')) $('#ce-elenco').innerHTML = '<p class="sub" style="margin:6px 4px">Carico i componenti…</p>';
+  if (daCache && S.ct.righe) { disegnaTuttiCe(); ripristinaTuttiCe(); tornaPosTt(); return; } // ritorno con «Annulla modifiche»: niente da ricaricare
+  const subito = !!(S.ctTorna && S.ct.righe); // si torna da un'altra scheda: la tabella si ridisegna subito com'era, poi arrivano i dati freschi senza muoversi
+  if (subito) { disegnaTuttiCe(); tornaPosTt(); }
+  else if ($('#ce-elenco')) $('#ce-elenco').innerHTML = '<p class="sub" style="margin:6px 4px">Carico i componenti…</p>';
   try {
     const righe = (await api('/api/admin/componenti/tutti')).righe, padri = new Set(righe.map(c => c.padre).filter(Boolean));
     // principale senza materiale e CNS solo se tra i rinforzi c'è un pezzo di materiale (Sopra/Sotto…): con sole infustiture/accessori il materiale resta suo
@@ -3108,9 +3125,17 @@ async function caricaTuttiCe(daCache) {
     const TEMPI = ['sec_taglio', 'sec_prep'], pieno = (x, k) => x && !vuoto(x[k]);
     const coperto = (c, k) => !c.padre ? (stelle.get(c.chiave) || []).some(x => pieno(x, k)) : eMatRinf(c) && pieno(perChiave.get(c.padre), k);
     S.ct.righe = righe.map(c => ({ ...c, manca: mancantiCe(c, !c.padre && conMat.has(c.chiave)).filter(k => !(TEMPI.includes(k) && coperto(c, k))), princ: !c.padre })); // padre = chiave del principale // princ: componente principale (riga viola), con o senza rinforzi
-    disegnaTuttiCe(); ripristinaTuttiCe();
+    if (subito) { const t = S.ct, w = $('#ce-elenco .tabwrap'); if (!w || !w.offsetParent) return; S.ctTorna = { inizio: t.inizio, mostrate: t.mostrate, top: w.scrollTop, left: w.scrollLeft, y: window.scrollY }; }
+    disegnaTuttiCe(); ripristinaTuttiCe(); tornaPosTt();
   }
   catch (e) { toast(e.message, 'err'); }
+}
+// tornando su Componenti da un'altra scheda: stesse righe disegnate e stessa posizione
+function tornaPosTt() {
+  const m = S.ctTorna, t = S.ct; S.ctTorna = null; if (!m || !t || !t.lista || !t.finestraTt) return;
+  const n = t.lista.length;
+  if (m.inizio > 0 || m.mostrate > t.mostrate) t.finestraTt(Math.min(m.inizio || 0, n), Math.min(Math.max(m.mostrate || 0, t.mostrate), n));
+  posDb($('#ce-elenco .tabwrap'), m);
 }
 // si riparte dal punto della tabella da cui si era aperto l'articolo, con la riga evidenziata
 function ripristinaTuttiCe() {
@@ -3233,8 +3258,14 @@ function vistaComponentiDb() {
   fabDb('Aggiungi un componente', () => S.ce ? aggiungiCe() : toast('Apri prima un articolo', 'err'));
   // la barra «Salva articolo» ora è in alto: il pulsante + Aggiungi resta in basso
   $$('#ce-modo button').forEach(b => b.addEventListener('click', () => modoCe(b.dataset.m)));
+  const m = (S.dbMem || {}).componenti, modo = S.ceModo || 'articolo';
   if (S.ce) disegnaCe();
-  modoCe(S.ceModo || 'articolo');
+  if (m && m.top != null && modo === 'tutti') S.ctTorna = m;
+  modoCe(modo);
+  if (modo === 'articolo' && S.ce) {
+    posDb($('#ce-out .tabwrap'), m);
+    const c = S.ce; if (m && !c.modificato && !c.nuovo && !c.nuovaSt) apriArticoloDb(c.pf, c.stagione); // dati freschi (es. tempi scritti da Schede tempi): la posizione resta
+  }
 }
 function fabDb(titolo, azione) {
   const v = $('#vista'); if (!v) return;
@@ -3574,6 +3605,7 @@ async function caricaAna(offset = 0, opz = {}) {
     aggiornaSelAna();
     const w = $('#an-tab .tabwrap'), tr = opz.evidenzia ? $(`#an-tab tr[data-id="${opz.evidenzia}"]`) : null;
     if (pos && w) { w.scrollTop = pos.t; w.scrollLeft = pos.l; window.scrollTo(0, pos.y); }
+    else if (opz.pos) posDb(w, opz.pos); // si torna alla scheda: dov'era rimasta
     if (tr) {
       const wr = w.getBoundingClientRect(), rr = tr.getBoundingClientRect();
       if (rr.top < wr.top + 40 || rr.bottom > wr.bottom) w.scrollTop += rr.top - wr.top - w.clientHeight / 2 + rr.height / 2; // la riga resta in vista
