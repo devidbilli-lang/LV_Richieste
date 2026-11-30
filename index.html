@@ -533,6 +533,12 @@ table.tab-tutti tr.tt-princ td.rep-taglio{color:#0b4fa8}table.tab-tutti tr.tt-pr
 .presenti .pres:first-child{margin-left:0}
 .presenti .pres.qui{outline:2px solid #22c55e;outline-offset:1px;z-index:1}
 .presenti .pres.piu{background:#6b7280}
+.tab-ce td.ce-sposta{cursor:grab;user-select:none;white-space:nowrap} /* ⠿ spostare le righe */
+.ce-maniglia{color:#a3a3a3;margin-right:3px;font-size:13px}
+.tab-ce td.ce-sposta:hover .ce-maniglia{color:#222}
+.tab-ce tr.ce-trascinata{opacity:.4}
+.tab-ce tr.ce-drop-su td{box-shadow:inset 0 3px 0 #2f80ed}
+.tab-ce tr.ce-drop-giu td{box-shadow:inset 0 -3px 0 #2f80ed}
 </style>
 </head>
 <body>
@@ -1414,7 +1420,7 @@ function rsMostra() {
 document.addEventListener('mousedown', e => {
   if (e.button !== 0) return;
   const td = rsTd(e.target);
-  if (!td || e.target.closest('input, select, textarea, button, a, label, .maniglia') || xOk(td)) { if (RS) rsPulisci(); return; } // le celle che si scrivono hanno la loro selezione
+  if (!td || e.target.closest('input, select, textarea, button, a, label, .maniglia, .ce-sposta') || xOk(td)) { if (RS) rsPulisci(); return; } // le celle che si scrivono hanno la loro selezione
   const tb = td.parentElement.parentElement, r = [...tb.rows].indexOf(td.parentElement), c = td.cellIndex;
   if (e.shiftKey && RS && RS.tb === tb) { e.preventDefault(); RS.r1 = r; RS.c1 = c; rsMostra(); return; }
   if ((e.ctrlKey || e.metaKey) && RS && RS.tb === tb) { // Ctrl+clic: un'altra zona, anche non attaccata
@@ -3253,7 +3259,7 @@ function disegnaCe() {
       <th class="c-ro" title="Si aggiorna da solo: non si modifica">Cod. materiale</th><th class="c-ro" title="Si aggiorna da solo: non si modifica">Descrizione materiale</th><th class="n c-ro" title="Si aggiorna da solo: non si modifica">€</th><th class="c-ro" title="Si aggiorna da solo: non si modifica">TM</th><th></th></tr></thead>
     <tbody>${c.righe.map((r, i) => `<tr data-uid="${r.uid}" class="${r.padreUid ? 'ce-rinf' : 'ce-princ'} ${r.id ? (r.mod ? 'ce-mod' : '') : 'ce-nuova'}">
       <td class="c-sel"><input type="checkbox" data-sel="${r.uid}" ${c.sel && c.sel.has(r.uid) ? 'checked' : ''}></td>
-      <td class="sub c-centro">${i + 1}</td>
+      <td class="sub c-centro ce-sposta" title="Trascina per spostare la riga${r.padreUid ? ' (tra i rinforzi dello stesso principale)' : ' (con i suoi rinforzi)'}"><span class="ce-maniglia">⠿</span>${i + 1}</td>
       <td class="ce-nome">${r.padreUid ? `<span class="segno-rinf">${segnoRinf(r)}</span>` : ''}<input data-f="componente" value="${esc(r.componente)}" title="${esc(r.componente)}" placeholder="${r.padreUid ? 'Nome rinforzo' : 'Nome componente'}"></td>
       <td><select data-f="padre"><option value="">— principale —</option>${principaliCe(r.uid).filter(p => !nRinf(r.uid) || p.uid === r.padreUid).map(p => `<option value="${p.uid}" ${p.uid === r.padreUid ? 'selected' : ''}>${esc(p.componente)}</option>`).join('')}</select></td>
       <td><input data-f="n_materiale" list="dl-tipologie" value="${esc(r.n_materiale)}"></td>
@@ -3277,6 +3283,46 @@ function disegnaCe() {
     if (f === 'n_materiale') { const s = e.target.closest('tr').querySelector('.segno-rinf'); if (s) s.innerHTML = segnoRinf(r); } // ★ / ↳ mentre scrivi
   });
   tb.addEventListener('focusout', () => { c._fotoCampo = null; });
+  // ⠿ sposta le righe trascinandole dalla colonna #: un principale si porta dietro i suoi rinforzi, un rinforzo si sposta tra i rinforzi del suo principale
+  let trasc = null;
+  const perUid = u => c.righe.find(x => x.uid === Number(u));
+  const pulisciDrop = () => $$('.tab-ce .ce-drop-su, .tab-ce .ce-drop-giu').forEach(t => t.classList.remove('ce-drop-su', 'ce-drop-giu'));
+  const bersaglio = e => { // dove andrebbe a finire la riga trascinata
+    const tr = e.target.closest && e.target.closest('tr[data-uid]'), m = perUid(trasc); if (!tr || !m) return null;
+    const r = perUid(tr.dataset.uid), su = e.clientY - tr.getBoundingClientRect().top < tr.offsetHeight / 2; if (!r || r === m) return null;
+    if (!m.padreUid) { // principale: prima o dopo un altro principale (con tutto il suo gruppo)
+      const p = r.padreUid ? perUid(r.padreUid) : r; if (!p || p === m) return null;
+      const dopo = !(su && !r.padreUid), gruppo = c.righe.filter(x => x === p || x.padreUid === p.uid);
+      return { rif: p, dopo, segno: dopo ? gruppo[gruppo.length - 1] : p };
+    }
+    if (r.uid === m.padreUid) return { rif: r, primo: true, segno: r, giu: true }; // sul suo principale: diventa il primo rinforzo
+    if (r.padreUid !== m.padreUid) return null; // solo tra i rinforzi dello stesso principale
+    return { rif: r, dopo: !su, segno: r };
+  };
+  tb.addEventListener('mousedown', e => { const td = e.target.closest('td.ce-sposta'); if (td) td.parentElement.draggable = true; });
+  tb.addEventListener('mouseup', () => $$('.tab-ce tr[draggable="true"]').forEach(t => { t.draggable = false; }));
+  tb.addEventListener('dragstart', e => {
+    const tr = e.target.closest && e.target.closest('tr[data-uid]'); if (!tr || !tr.draggable) return;
+    trasc = Number(tr.dataset.uid); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(trasc));
+    const m = perUid(trasc); $$('.tab-ce tr[data-uid]').forEach(t => { const x = perUid(t.dataset.uid); if (x && (x === m || (!m.padreUid && x.padreUid === m.uid))) t.classList.add('ce-trascinata'); });
+  });
+  tb.addEventListener('dragend', () => { $$('.tab-ce tr[data-uid]').forEach(t => { t.draggable = false; t.classList.remove('ce-trascinata'); }); pulisciDrop(); trasc = null; });
+  tb.addEventListener('dragover', e => {
+    if (trasc === null) return; const b = bersaglio(e); pulisciDrop(); if (!b) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    const t = $(`.tab-ce tr[data-uid="${b.segno.uid}"]`); if (t) t.classList.add(b.dopo || b.giu ? 'ce-drop-giu' : 'ce-drop-su');
+  });
+  tb.addEventListener('drop', e => {
+    if (trasc === null) return; const b = bersaglio(e), m = perUid(trasc); pulisciDrop(); if (!b || !m) return;
+    e.preventDefault(); ceFoto();
+    const blocco = m.padreUid ? [m] : c.righe.filter(x => x === m || x.padreUid === m.uid), resto = c.righe.filter(x => !blocco.includes(x));
+    let at;
+    if (b.primo) at = resto.indexOf(b.rif) + 1;
+    else if (!m.padreUid) { const g = resto.filter(x => x === b.rif || x.padreUid === b.rif.uid); at = b.dopo ? resto.indexOf(g[g.length - 1]) + 1 : resto.indexOf(b.rif); }
+    else at = resto.indexOf(b.rif) + (b.dopo ? 1 : 0);
+    resto.splice(at, 0, ...blocco);
+    c.righe = ordinaCe(resto); c.modificato = true; disegnaCe();
+  });
   if (!c.sel) c.sel = new Set();
   $('#ce-tutti').addEventListener('change', e => { c.sel = new Set(e.target.checked ? c.righe.map(r => r.uid) : []); $$('.tab-ce [data-sel]').forEach(x => { x.checked = e.target.checked; }); aggiornaSelCe(); });
   let ultimoSel = null;
