@@ -308,6 +308,7 @@ body.con-pannello main{padding-bottom:52vh}
 .gruppo{border:1px solid var(--bordo);border-radius:var(--r);margin-bottom:12px;background:#fff;overflow:hidden}
 .gruppo-testa{display:flex;gap:12px;align-items:center;padding:10px 12px;background:var(--ciano);border-bottom:1px solid var(--bordo);flex-wrap:wrap}
 .gruppo-testa b{font-size:15px}
+#el-lista .gruppo-testa .bolla{font-size:14px;padding:3px 12px}#el-lista .bolla-rep{font-size:15px!important;font-weight:700}#el-lista .bolla-sku{color:#433dff}#el-lista .bolla-desc{font-weight:500}
 
 /* avanzamento */
 .cella-rep{border:1px dashed var(--bordo);background:#fff;border-radius:7px;padding:3px 7px;cursor:pointer;min-width:66px;font-size:12px;text-align:center}
@@ -538,7 +539,7 @@ tr.sel td{background:#fff4d6!important}
   label.campo.largo{grid-column:auto}
 }
 /* effetto bolla su SKU (Inserimento dati) */
-#r-tab .bolla{display:inline-block;padding:2px 10px;border-radius:999px;border:1px solid #f0a56b;background:radial-gradient(circle at 30% 25%,#fff 0,#fff1e6 45%,#fcc9a0 100%);box-shadow:0 2px 4px rgba(0,0,0,.18),inset 0 -2px 3px rgba(0,0,0,.07),inset 0 2px 2px rgba(255,255,255,.9);font-weight:600;white-space:nowrap;line-height:1.4}
+#r-tab .bolla,#el-lista .bolla{display:inline-block;padding:2px 10px;border-radius:999px;border:1px solid #f0a56b;background:radial-gradient(circle at 30% 25%,#fff 0,#fff1e6 45%,#fcc9a0 100%);box-shadow:0 2px 4px rgba(0,0,0,.18),inset 0 -2px 3px rgba(0,0,0,.07),inset 0 2px 2px rgba(255,255,255,.9);font-weight:600;white-space:nowrap;line-height:1.4}
 #r-tab tr.riga-nuova td[data-k="sku"] input{border-radius:999px;border:1px solid #f0a56b;background:radial-gradient(circle at 30% 25%,#fff 0,#fff1e6 45%,#fcc9a0 100%);box-shadow:0 2px 4px rgba(0,0,0,.18),inset 0 -2px 3px rgba(0,0,0,.07),inset 0 2px 2px rgba(255,255,255,.9);padding-left:18px;padding-right:12px;font-weight:600;transition:transform .12s,box-shadow .12s}
 #r-tab tr.riga-nuova td[data-k="sku"] input:focus{outline:none;transform:scale(1.04);box-shadow:0 0 0 3px rgba(251,138,60,.4),0 3px 6px rgba(0,0,0,.2),inset 0 2px 2px rgba(255,255,255,.9)}
 .av-date{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--tenue);white-space:nowrap} /* Avanzamento: date nella barra dei filtri */
@@ -2094,7 +2095,7 @@ function disegnaElabora() {
     const pz = rr.reduce((a, r) => a + (Number(r.pz_ko) || 0), 0);
     const date = rr.map(r => r.data).filter(Boolean).sort();
     return `<div class="gruppo"><div class="gruppo-testa">
-      <b>${esc(rr[0].scheda)}</b><span class="badge b-corso">${esc(rr[0].sku || '—')}</span><span>${esc(rr[0].descrizione || '')}</span>
+      <span class="bolla bolla-rep">${esc(rr[0].scheda)}</span><span class="bolla bolla-sku">${esc(rr[0].sku || '—')}</span>${rr[0].descrizione ? `<span class="bolla bolla-desc">${esc(rr[0].descrizione)}</span>` : ''}
       <span class="sub">${fmtN(rr.length)} righe · ${fmtN(pz)} pz · ${date.length ? (dIt(date[0]) + (date[0] !== date[date.length - 1] ? ' → ' + dIt(date[date.length - 1]) : '')) : ''}</span>
       <div class="spazio" style="flex:1"></div><button class="btn picc" onclick="nonRichiedere(${g})" title="Le righe selezionate restano registrate ma escono da questo elenco">Non richiedere</button>
       <button class="btn prim picc" onclick="assegnaN(${g})">Assegna N°</button></div>
