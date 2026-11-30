@@ -942,7 +942,7 @@ function classeCella(k, r) {
 }
 const classeTh = k => k === 'descrizione' ? 'h-desc' : k === 'pz_ko' ? 'h-pz' : k === 'numero' || k === 'stato_elab' ? 'h-num' : '';
 function schedaFoglio() { return isMag() ? (S.filtri.righe && S.filtri.righe.scheda) || '' : S.profilo.nome; }
-function colonneFoglio() { return (isMag() && !S.filtri.righe.scheda) ? [['scheda', 'Scheda'], ...COL_FOGLIO] : COL_FOGLIO; } // Scheda prima di Codice Richiesta
+function colonneFoglio() { return (isMag() && !S.filtri.righe.scheda) ? [['scheda', 'Reparto'], ...COL_FOGLIO] : COL_FOGLIO; } // Scheda prima di Codice Richiesta
 const PERIODI = [['oggi', 'Oggi'], ['7', '7 gg'], ['30', '30 gg'], ['tutto', 'Tutto']];
 // numero settimana come WEEKNUM del foglio Google: la settimana inizia la domenica e la 1 è quella del 1° gennaio
 function settimanaDi(iso) { const g = new Date(iso + 'T12:00:00'), j1 = new Date(g.getFullYear(), 0, 1, 12); return Math.floor((Math.round((g - j1) / 864e5) + j1.getDay()) / 7) + 1; }
@@ -971,7 +971,7 @@ function vistaFoglio() {
   if (isMag() && S.nuove.length) f.scheda = S.nuoveScheda;
   const schede = S.ana.schede.map(s => s.nome);
   $('#vista').innerHTML = `<div class="filtri no-print">
-      ${isMag() ? `<select id="r-scheda" class="filtro-sel" title="Scheda">${opzioni(schede, f.scheda, 'Tutte le schede')}</select>` : ''}
+      ${isMag() ? `<select id="r-scheda" class="filtro-sel" title="Reparto">${opzioni(schede, f.scheda, 'Tutti i reparti')}</select>` : ''}
       <div class="filtro-cerca"><input id="r-q" value="${esc(f.q)}" placeholder="Cerca…" autocomplete="off"></div>
       <select id="r-sett" class="filtro-sel ${f.sett ? 'att' : ''}" title="Numero settimana">${opzioniSettimane(f.sett)}</select>
       <div class="pillole">${PERIODI.map(([k, t]) => `<button data-p="${k}" class="${!f.sett && f.periodo === k ? 'att' : ''}">${t}</button>`).join('')}</div>
@@ -1030,7 +1030,7 @@ function rendiMobile(btn, azione = aggiungiNuova) {
 }
 function aggiornaPiu() {
   const ok = puoAggiungere();
-  const b = $('#f-fab'); if (b) { b.disabled = !ok; b.title = ok ? 'Aggiungi riga · trascinalo per spostarlo' : 'Scegli prima la scheda'; }
+  const b = $('#f-fab'); if (b) { b.disabled = !ok; b.title = ok ? 'Aggiungi riga · trascinalo per spostarlo' : 'Scegli prima il reparto'; }
 }
 function ordina(k) {
   const f = S.filtri.righe;
@@ -1142,7 +1142,7 @@ function cellaNuovaBase(n, k) {
 }
 // righe nuove: colonne che l'app compila da sola (grigie, come le colonne calcolate del Database)
 const OBBLIGATORI = { sku: 1, componente: 1, pz_ko: 1, motivazione: 1 }; // * rosso nell'intestazione
-const AUTO_NUOVA = { scheda: 'È la scheda scelta in alto', numero: 'Lo assegna il magazzino', descrizione: 'Si compila da sola dallo SKU', responsabilita: 'Si compila da sola dalla motivazione',
+const AUTO_NUOVA = { scheda: 'È il reparto scelto in alto', numero: 'Lo assegna il magazzino', descrizione: 'Si compila da sola dallo SKU', responsabilita: 'Si compila da sola dalla motivazione',
   minuti: 'Si calcola al salvataggio', totale_eur: 'Si calcola al salvataggio', stato: 'Si calcola da solo' };
 function rigaNuovaHtml(n, j, cols) {
   const r = pseudoRiga(n);
@@ -1525,7 +1525,7 @@ function segnaMancanti() { // evidenzia i campi da compilare; restituisce le rig
 }
 function primoMancante() { const el = $('#r-tab tr.riga-nuova .errato'); if (el) el.focus({ preventScroll: false }); }
 function aggiungiNuova() {
-  if (!puoAggiungere()) return toast('Scegli prima la scheda', 'err');
+  if (!puoAggiungere()) return toast('Scegli prima il reparto', 'err');
   if (!S.nuove.length) S.nuoveScheda = schedaFoglio(); // si possono aprire più righe nuove e salvarle tutte insieme
   const p = S.nuove.length ? S.nuove[S.nuove.length - 1] : (S.ultimi || {});
   S.nuove.push({ stato_elab: isMag() ? (p.stato_elab || 'Si') : 'Si', data: p.data || oggi(), bollettino: p.bollettino || '', conceria: p.conceria || '',
@@ -1581,7 +1581,7 @@ function disegnaRighe() {
   const vuota = !righe.length && !nuova;
   const freccia = k => f.ord === k ? `<span class="freccia">${f.dir === 'asc' ? '▲' : '▼'}</span>` : '<span class="freccia spenta">▲▼</span>';
   $('#r-tab').innerHTML = `<div class="tabwrap tab-alta"><table class="foglio"><thead><tr>${cols.map(c => `<th class="ord ${c[2] === 'n' ? 'n ' : ''}${classeTh(c[0])}" onclick="ordina('${c[0]}')" title="${c[0] === 'stato_elab' ? 'Stato Elaborazione · ' : ''}Ordina">${c[0] === 'numero' ? 'Codice<br>Richiesta' : c[0] === 'stato_elab' ? 'Stato<br>Elab.' : c[1]}${freccia(c[0])}</th>`).join('')}<th></th></tr></thead>
-    <tbody>${vuota ? `<tr><td colspan="${cols.length + 1}" class="vuoto">${puoAggiungere() ? 'Nessuna riga in questo periodo. Premi <b>+</b> per aggiungerne una.' : 'Nessuna riga. Scegli una scheda per aggiungere righe.'}</td></tr>`
+    <tbody>${vuota ? `<tr><td colspan="${cols.length + 1}" class="vuoto">${puoAggiungere() ? 'Nessuna riga in questo periodo. Premi <b>+</b> per aggiungerne una.' : 'Nessuna riga. Scegli un reparto per aggiungere righe.'}</td></tr>`
       : (f.dir === 'asc' ? corpo + segnaposto + spazio : spazio + segnaposto + corpo)}</tbody></table></div>
     ${righe.length < t.n ? `<div style="text-align:center;margin:12px"><button class="btn" onclick="cercaRighe(true)">Carica altre ${fmtN(Math.min(500, t.n - righe.length))}</button></div>` : ''}
 `;
