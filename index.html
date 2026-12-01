@@ -2353,7 +2353,7 @@ function popFiltroAv(ev, c) {
   p.innerHTML = `<h4>Filtro · ${esc(nome)}</h4><input class="pf-cerca" placeholder="Cerca…" autocomplete="off">
     <label class="pf-voce pf-tutti"><input type="checkbox"><b>Seleziona tutto</b></label>
     <div class="pf-lista">${voci.map(v => `<label class="pf-voce"><input type="checkbox" value="${esc(v)}" ${sel(v) ? 'checked' : ''}><span>${v === '' ? '<i>(Vuote)</i>' : esc(v)}</span><small>${fmtN(conta.get(v))}</small></label>`).join('') || '<div class="sub" style="padding:6px">Nessun valore</div>'}</div>
-    <div class="riga-flex" style="margin-top:10px;justify-content:space-between;flex-wrap:nowrap"><button class="btn picc" type="button" data-a="togli">Togli filtro</button><button class="btn prim picc" type="button" data-a="ok">OK</button></div>`;
+    <div class="riga-flex" style="margin-top:10px;justify-content:space-between;flex-wrap:nowrap"><button class="btn picc" type="button" data-a="annulla">Annulla</button><button class="btn prim picc" type="button" data-a="ok">OK</button></div>`;
   document.body.appendChild(p);
   const q = p.querySelector('.pf-cerca'), tutti = p.querySelector('.pf-tutti input'), visibili = () => [...p.querySelectorAll('.pf-lista .pf-voce')].filter(l => !l.hidden);
   const aggTutti = () => { const v = visibili(), n = v.filter(l => l.querySelector('input').checked).length; tutti.checked = v.length > 0 && n === v.length; tutti.indeterminate = n > 0 && n < v.length; };
@@ -2368,7 +2368,7 @@ function popFiltroAv(ev, c) {
     chiudiPop(); disegnaAvanzamento();
   };
   p.querySelector('[data-a="ok"]').addEventListener('click', applica);
-  p.querySelector('[data-a="togli"]').addEventListener('click', () => { delete f.cf[nome]; chiudiPop(); disegnaAvanzamento(); });
+  p.querySelector('[data-a="annulla"]').addEventListener('click', chiudiPop); // come in Excel: chiude senza cambiare nulla
   q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applica(); } else if (e.key === 'Escape') chiudiPop(); });
   aggTutti(); q.focus({ preventScroll: true });
 }
