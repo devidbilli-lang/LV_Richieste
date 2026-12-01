@@ -330,7 +330,7 @@ body.con-pannello main{padding-bottom:52vh}
 .el-rep button.att{background:var(--ciano);border-color:var(--ciano-scuro);color:#000}
 #el-vecchie:empty{display:none}
 #el-vecchie{margin:0 0 6px}
-#el-tab > tbody > tr.el-g > td{padding:7px 10px;border-bottom:1px solid #e6e6e6;background:#fff;cursor:pointer}
+#el-tab > tbody > tr.el-g > td{padding:6px 7px;border-bottom:1px solid #e6e6e6;background:#fff;cursor:pointer}
 #el-tab > tbody > tr.el-g:hover > td{background:#fafafa}
 #el-tab > tbody > tr.el-g.aperto > td{background:color-mix(in srgb,var(--ciano) 55%,#fff);font-weight:600;border-bottom:0}
 #el-tab .el-fr{width:26px;padding-left:6px;padding-right:0;color:var(--tenue)}
@@ -338,7 +338,7 @@ body.con-pannello main{padding-bottom:52vh}
 #el-tab tr.el-g.aperto .el-fr span{transform:rotate(90deg)}
 #el-tab .el-rep-c{font-weight:700}
 #el-tab .el-sku{color:#433dff;font-style:italic}
-#el-tab .el-desc{white-space:normal;min-width:140px}
+#el-tab .el-desc{white-space:normal;min-width:120px}
 #el-tab .el-pz{color:#ff0000}
 #el-tab .el-selc{color:var(--tenue);font-size:12px;font-weight:400}
 #el-tab .el-az{text-align:right;white-space:nowrap}
@@ -351,7 +351,10 @@ body.con-pannello main{padding-bottom:52vh}
 .el-det-tab{background:#fff;border:1px solid #e3e3e3}
 .el-det-tab th{position:static;background:#fff;color:var(--tenue);border-bottom:1px solid #e3e3e3;padding:5px 8px}
 .el-det-tab td{padding:5px 8px}
-.el-det-tab td.el-mod{width:1%;padding:0 2px}#el-lista .bolla-rep{font-size:15px!important;font-weight:700}#el-lista .bolla-sku{color:#433dff}#el-lista .bolla-desc{font-weight:500}
+.el-det-tab td.el-mod{width:1%;padding:0 2px}
+#el-tab .el-min-h{font-size:12px;line-height:1.15}
+#el-tab td.el-min{font-variant-numeric:tabular-nums;color:#222}
+#el-tab .el-min-no{color:#bbb}#el-lista .bolla-rep{font-size:15px!important;font-weight:700}#el-lista .bolla-sku{color:#433dff}#el-lista .bolla-desc{font-weight:500}
 
 /* avanzamento */
 .cella-rep{border:1px dashed var(--bordo);background:#fff;border-radius:7px;padding:3px 7px;cursor:pointer;min-width:66px;font-size:12px;text-align:center}
@@ -2241,25 +2244,29 @@ function disegnaElabora() {
   else S.cache.gruppi.sort((a, b) => primaData(a).localeCompare(primaData(b)) || String(righe[a[0]].scheda || '').localeCompare(String(righe[b[0]].scheda || ''))); // prima chi aspetta da più tempo
   const oggiMs = new Date(oggi() + 'T00:00:00').getTime(), pzTot = vis.reduce((a, i) => a + (Number(righe[i].pz_ko) || 0), 0);
   $('#el-info').innerHTML = `${fmtN(S.cache.gruppi.length)} gruppi · ${fmtN(vis.length)} righe · ${fmtN(pzTot)} pz · <a href="#" onclick="apriTuttiEl(true);return false">apri tutti</a> · <a href="#" onclick="apriTuttiEl(false);return false">chiudi tutti</a>`;
-  $('#el-lista').innerHTML = `<div class="tabwrap el-wrap"><table id="el-tab"><thead><tr><th class="el-fr"></th><th>Reparto</th><th>Articolo</th><th>Descrizione</th><th class="n">Righe</th><th class="n" style="color:#ff0000">Pz KO</th><th>Date</th><th>Attesa</th><th></th></tr></thead><tbody>${S.cache.gruppi.map((idx, g) => {
+  $('#el-lista').innerHTML = `<div class="tabwrap el-wrap"><table id="el-tab"><thead><tr><th class="el-fr"></th><th>Reparto</th><th>Articolo</th><th>Descrizione</th><th class="n">Righe</th><th class="n" style="color:#ff0000">Pz KO</th><th>Date</th><th>Attesa</th>${FASI_EL.map(([, t, tt]) => `<th class="n el-min-h" title="Minuti ${tt}">Min.<br>${t}</th>`).join('')}<th></th></tr></thead><tbody>${S.cache.gruppi.map((idx, g) => {
     const rr = idx.map(i => righe[i]), k = rr[0].scheda + '|' + (rr[0].sku || ''), aperto = fe.aperti.has(k);
     const pz = rr.reduce((a, r) => a + (Number(r.pz_ko) || 0), 0), date = rr.map(r => r.data).filter(Boolean).sort();
     const gg = date.length ? Math.max(0, Math.round((oggiMs - new Date(date[0] + 'T00:00:00').getTime()) / 864e5)) : null;
-    const att = gg === null ? '' : `<span class="el-att ${gg <= 2 ? 'ok' : gg <= 5 ? 'medio' : 'tardi'}" title="Dalla riga più vecchia del gruppo">${gg === 0 ? 'oggi' : gg === 1 ? '1 giorno' : gg + ' giorni'}</span>`;
+    const att = gg === null ? '' : `<span class="el-att ${gg <= 2 ? 'ok' : gg <= 5 ? 'medio' : 'tardi'}" title="Giorni di attesa dalla riga più vecchia del gruppo">${gg === 0 ? 'oggi' : gg + ' gg'}</span>`;
     const ha = c => rr.some(r => String(r[c] ?? '').trim()); // colonne vuote nel gruppo: nascoste
     const hb = ha('bollettino'), hc = ha('conceria'), hn = ha('note');
     return `<tr class="el-g${aperto ? ' aperto' : ''}" data-g="${g}" data-k="${esc(k)}" onclick="apriGruppoEl(event,${g})" title="Clic per vedere le righe">
       <td class="el-fr"><span>▸</span></td><td class="el-rep-c">${esc(rr[0].scheda)}</td><td class="el-sku">${esc(rr[0].sku || '—')}</td><td class="el-desc">${esc(rr[0].descrizione || '')}</td>
-      <td class="n">${fmtN(rr.length)}<span class="el-selc" id="el-selc-${g}"></span></td><td class="n el-pz">${fmtN(pz)}</td>
-      <td class="el-date">${date.length ? dCorta(date[0]) + (date[0] !== date[date.length - 1] ? ' → ' + dCorta(date[date.length - 1]) : '') : ''}</td><td>${att}</td>
+      <td class="n">${fmtN(rr.length)}<span class="el-selc" id="el-selc-${g}"></span></td><td class="n el-pz" id="el-pz-${g}">${fmtN(pz)}</td>
+      <td class="el-date" title="${date.length ? dIt(date[0]) + (date[0] !== date[date.length - 1] ? ' → ' + dIt(date[date.length - 1]) : '') : ''}">${date.length ? ggmm(date[0]) + (date[0] !== date[date.length - 1] ? ' → ' + ggmm(date[date.length - 1]) : '') : ''}</td><td>${att}</td>${FASI_EL.map(([k]) => `<td class="n el-min" data-m="${k}">${minEl(rr, k)}</td>`).join('')}
       <td class="el-az"><button class="btn picc" onclick="nonRichiedere(${g})" title="Le righe spuntate restano registrate ma escono da questo elenco">Non richiedere</button><button class="btn prim picc" onclick="assegnaN(${g})">Assegna N°</button></td></tr>
-    <tr class="el-det" id="el-det-${g}" ${aperto ? '' : 'hidden'}><td></td><td colspan="8"><table class="el-det-tab"><thead><tr><th><input type="checkbox" class="el-tutte" data-g="${g}" checked title="Tutte / nessuna"></th><th></th>
-      <th>Data</th>${hb ? '<th>Bollettino</th>' : ''}${hc ? '<th>Conceria</th>' : ''}<th>Componente</th><th class="n" style="color:#ff0000">Pz KO</th><th>Motivazione</th>${hn ? '<th>Note</th>' : ''}</tr></thead>
+    <tr class="el-det" id="el-det-${g}" ${aperto ? '' : 'hidden'}><td></td><td colspan="${8 + FASI_EL.length}"><table class="el-det-tab"><thead><tr><th><input type="checkbox" class="el-tutte" data-g="${g}" checked title="Tutte / nessuna"></th><th></th>
+      <th>Data</th>${hb ? '<th>Bollettino</th>' : ''}${hc ? '<th>Conceria</th>' : ''}<th>Componente</th><th class="n" style="color:#ff0000">Pz KO</th><th>Motivazione</th>${hn ? '<th>Note</th>' : ''}${FASI_EL.map(([, t, tt]) => `<th class="n el-min-h" title="Minuti ${tt}">Min. ${t}</th>`).join('')}</tr></thead>
       <tbody>${idx.map(i => { const r = righe[i]; return `<tr><td><input type="checkbox" class="sel-${g}" value="${i}" checked></td><td class="el-mod"><button class="icona" onclick="apriRiga(${i}, S.cache.elabora)" title="Modifica la riga">✎</button></td><td>${dIt(r.data)}</td>
         ${hb ? `<td>${esc(r.bollettino || '')}</td>` : ''}${hc ? `<td>${esc(r.conceria || '')}</td>` : ''}<td>${esc(r.componente || '')}</td><td class="n" style="color:#ff0000">${fmtN(r.pz_ko)}</td><td>${esc(r.motivazione || '')}</td>
-        ${hn ? `<td class="wrap">${esc(r.note || '')}</td>` : ''}</tr>`; }).join('')}</tbody></table></td></tr>`;
+        ${hn ? `<td class="wrap">${esc(r.note || '')}</td>` : ''}${FASI_EL.map(([k]) => `<td class="n el-min">${minEl([r], k)}</td>`).join('')}</tr>`; }).join('')}</tbody></table></td></tr>`;
   }).join('')}</tbody></table></div>`;
 }
+// minuti per fase: somma sul gruppo (o valore della singola riga); — se non calcolati
+const FASI_EL = [['min_taglio', 'Taglio', 'Taglio'], ['min_prep', 'Prep.', 'Preparazione'], ['min_ting', 'Ting.', 'Tingitura'], ['min_rma', 'RMA', 'RMA']];
+const ggmm = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}` : '';
+function minEl(rr, k) { const v = rr.map(r => r[k]).filter(x => x !== null && x !== undefined && x !== ''); return v.length ? fmt(v.reduce((a, b) => a + Number(b), 0), 2) : '<span class="el-min-no">—</span>'; }
 // Da elaborare: un clic sul gruppo apre/chiude le sue righe (resta aperto anche dopo gli aggiornamenti)
 function apriGruppoEl(ev, g, forza) {
   if (ev && ev.target.closest('button, input, a, select')) return;
@@ -2271,6 +2278,8 @@ function apriTuttiEl(ap) { (S.cache.gruppi || []).forEach((x, g) => apriGruppoEl
 function contaSelEl(g) { // «3 di 4» sul gruppo quando qualche riga non è spuntata
   const c = $$('.sel-' + g), n = c.filter(x => x.checked).length, el = $('#el-selc-' + g), tt = $(`.el-tutte[data-g="${g}"]`);
   if (el) el.textContent = n < c.length ? ` (${n} spuntate)` : '';
+  const rr = c.filter(x => x.checked).map(x => S.cache.elabora[Number(x.value)]), tr = $(`#el-tab tr.el-g[data-g="${g}"]`); // pz e minuti delle sole righe spuntate
+  if (tr) { $('#el-pz-' + g).textContent = fmtN(rr.reduce((a, r) => a + (Number(r.pz_ko) || 0), 0)); $$('td.el-min', tr).forEach(td => { td.innerHTML = minEl(rr, td.dataset.m); }); }
   if (tt) { tt.checked = n === c.length; tt.indeterminate = n > 0 && n < c.length; }
 }
 async function nonRichiedere(g) {
