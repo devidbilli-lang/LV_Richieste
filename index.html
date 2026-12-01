@@ -165,7 +165,7 @@ table.foglio td.c-elab{background:#666;color:#7cff7c;font-weight:700;text-align:
 table.foglio td.c-elab.no{background:#ffd4f8;color:#000;font-weight:400}
 table.foglio td.c-elab.attesa{background:#fefdc9;color:#000;font-weight:400} /* senza numero: vuoto, giallo */
 table.foglio td.c-elab.chiusa{background:#b4ffb3;color:#14521f} /* chiusa: verde come il numero */
-table.foglio td.c-desc{background:#d9d9d9;color:#433dff;font-style:italic;text-align:center}
+table.foglio td.c-desc{background:#fff;color:#433dff;font-style:italic;text-align:center}
 table.foglio td.c-pz{color:#ff0000;text-align:center}
 table.foglio td.c-centro{text-align:center}
 table.foglio td.c-tl{font-style:italic;text-align:center}
@@ -175,7 +175,7 @@ table.foglio td.nota{background:#ffdaa3}
 table.foglio td.acc{background:#e7ff78}
 table.foglio td.sku-nota{color:#ff0000}
 table.foglio td.c-sku{color:#433dff}
-#r-tab .txt-forte{color:#111;font-weight:700;font-style:italic;white-space:nowrap}
+#r-tab .txt-forte{color:#433dff;font-weight:400;font-style:italic;white-space:nowrap} /* come la Descrizione: blu corsivo */
 table.foglio td.solo{background:#baffe7;font-weight:700}
 table.foglio td.c-note{white-space:nowrap}
 table.foglio tbody tr{cursor:default}
@@ -202,6 +202,7 @@ tr.riga-nuova select:disabled{opacity:.55}
 tr.riga-nuova .errato{border:2px solid var(--rosso)!important;background:#fff0f0!important}
 tr.riga-nuova td{position:relative}
 tr.riga-nuova td.c-auto{background:#e6e6e6!important;color:#555;font-style:normal}
+tr.riga-nuova td.c-auto.c-desc{background:#fff!important;color:#433dff;font-style:italic}
 table.foglio td.c-tot,tr.riga-nuova td.c-auto.c-tot{color:#d00000;font-weight:600} /* Totale € in rosso */ /* righe nuove: celle che si compilano da sole (non a mano) */
 .replica{position:absolute;top:2px;right:2px;z-index:2;display:none;width:20px;height:20px;border-radius:50%;border:1.5px solid #fb8a3c;background:#fff;color:#e0701f;font-size:12px;font-weight:700;line-height:16px;padding:0;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 .replica:hover{background:#fb8a3c;color:#fff}
@@ -1009,7 +1010,7 @@ async function aggiornaContaElabora() {
 function opzioni(lista, sel, vuota = '—') { return `<option value="">${vuota}</option>` + lista.map(x => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join(''); }
 function codiceDaArt(v) { return String(v || '').split('—')[0].trim().toUpperCase(); }
 const COL_FOGLIO = [['numero', 'Codice Richiesta'], ['stato_elab', 'Stato Elaborazione'], ['data', 'Data'], ['bollettino', 'Bollettino'], ['conceria', 'Conceria'], ['team_leader', 'Team Leader'],
-  ['sku', 'SKU'], ['componente', 'Componente'], ['descrizione', 'Descrizione'], ['pz_ko', 'Pz KO'], ['motivazione', 'Motivazione'], ['responsabilita', 'Responsabilità'], ['operatore', 'Operatore'],
+  ['sku', 'SKU'], ['descrizione', 'Descrizione'], ['componente', 'Componente'], ['pz_ko', 'Pz KO'], ['motivazione', 'Motivazione'], ['responsabilita', 'Responsabilità'], ['operatore', 'Operatore'],
   ['materiale', 'Materiale Richiesto'], ['note', 'Note'], ['minuti', 'Minuti', 'n'], ['totale_eur', 'Totale', 'n'], ['stato', 'Stato Richiesta']];
 // stesse formattazioni condizionali del foglio Google
 function classeCella(k, r) {
@@ -1030,11 +1031,11 @@ function classeCella(k, r) {
     case 'note': c.push('c-note'); if (nota) c.push('nota'); break;
     case 'materiale': if (/^SOLO/i.test(r.materiale || '')) c.push('solo'); break;
   }
-  if (AUTO_NUOVA[k]) c.push('c-auto-s'); // colonne che si compilano da sole: grigie anche nelle righe salvate
+  if (AUTO_NUOVA[k] && k !== 'descrizione') c.push('c-auto-s'); // la descrizione resta bianca // colonne che si compilano da sole: grigie anche nelle righe salvate
   if (k === 'totale_eur') c.push('c-tot');
   return c.join(' ');
 }
-const classeTh = k => k === 'descrizione' ? 'h-desc' : k === 'pz_ko' ? 'h-pz' : k === 'numero' || k === 'stato_elab' ? 'h-num' : '';
+const classeTh = k => k === 'descrizione' || k === 'sku' || k === 'stagione' ? 'h-desc' : k === 'pz_ko' ? 'h-pz' : k === 'numero' || k === 'stato_elab' ? 'h-num' : '';
 function schedaFoglio() { return isMag() ? (S.filtri.righe && S.filtri.righe.scheda) || '' : S.profilo.nome; }
 function colonneFoglio() { return (isMag() && !S.filtri.righe.scheda) ? [['scheda', 'Reparto'], ...COL_FOGLIO] : COL_FOGLIO; } // Scheda prima di Codice Richiesta
 const PERIODI = [['oggi', 'Oggi'], ['7', '7 gg'], ['30', '30 gg'], ['tutto', 'Tutto']];
@@ -1192,6 +1193,21 @@ function caricaNuove() {
 function salvaNuoveLocale() { store.set(chiaveNuove(), JSON.stringify({ scheda: S.nuoveScheda, righe: S.nuove })); }
 function compNuova(n) { return (S.compPerPf.get(n.sku) || []).find(c => c.chiave === n.componente); }
 function pseudoRiga(n) { const c = compNuova(n); return { ...n, tm: c ? c.tm : null, stato_calc: n.stato_elab === 'Non Richiedere' ? 'Non richiedere' : 'Da elaborare' }; }
+// area di un reparto: preparazioni, Tingitura e RMA come in Responsabilità (regola chiusura del profilo); le linee sono Assemblaggio
+function areaReparto(nome) {
+  const p = ((S.ana && S.ana.schede) || []).find(x => x.nome === nome) || (S.profilo && S.profilo.nome === nome ? S.profilo : null);
+  if (!p) return '';
+  const nm = String(p.nome || '').trim();
+  if (/^rma$/i.test(nm)) return 'RMA';
+  if (/tingitura/i.test(nm)) return 'Tingitura';
+  return ({ preparazione: 'Preparazione', tingitura: 'Tingitura', rma: 'RMA' })[p.chiusura] || 'Assemblaggio';
+}
+// il difetto ha la responsabilità della stessa area del reparto che lo segnala: l'operatore diventa obbligatorio
+function opObbligatorio(motivazione, scheda) {
+  const m = S.mot.get(String(motivazione || '').trim()), a = areaReparto(scheda);
+  return !!(m && m.resp && a && String(m.resp).trim().toLowerCase() === a.toLowerCase());
+}
+function obblNuova(k, n) { return !!OBBLIGATORI[k] || (k === 'operatore' && opObbligatorio(n.motivazione, S.nuoveScheda)); }
 function mancanti(n) {
   const m = [];
   if (!n.data) m.push('data');
@@ -1199,7 +1215,7 @@ function mancanti(n) {
   if (!S.compSet.has(n.componente) || !String(n.componente).startsWith(n.sku + '-')) m.push('componente');
   if (!(Number(n.pz_ko) > 0)) m.push('pz_ko');
   if (!S.mot.has(String(n.motivazione || '').trim())) m.push('motivazione');
-  if (n.operatore && !S.opSet.has(n.operatore.trim())) m.push('operatore');
+  if (n.operatore ? !S.opSet.has(n.operatore.trim()) : opObbligatorio(n.motivazione, S.nuoveScheda)) m.push('operatore'); // obbligatorio se il difetto è dell'area del reparto stesso
   if (n.team_leader && !S.opSet.has(n.team_leader.trim())) m.push('team_leader');
   return m;
 }
@@ -1242,7 +1258,7 @@ const AUTO_NUOVA = { scheda: 'È il reparto scelto in alto', numero: 'Lo assegna
   minuti: 'Si calcola al salvataggio', totale_eur: 'Si calcola al salvataggio', stato: 'Si calcola da solo' };
 function rigaNuovaHtml(n, j, cols) {
   const r = pseudoRiga(n);
-  return `<tr class="riga-3d riga-nuova" data-n="${j}"><td class="c-selr no-print"><input type="checkbox" data-seln="${j}" ${selRighe().n.has(n) ? 'checked' : ''} title="Seleziona (Maiusc+clic: tutte quelle in mezzo)"></td>${cols.map(c => `<td data-k="${c[0]}" class="${c[2] === 'n' ? 'n ' : ''}${classeCella(c[0], r)}${AUTO_NUOVA[c[0]] ? ' c-auto' : ''}${OBBLIGATORI[c[0]] ? ' c-obbl' : ''}"${AUTO_NUOVA[c[0]] ? ` title="${AUTO_NUOVA[c[0]]}"` : OBBLIGATORI[c[0]] ? ' title="Obbligatorio"' : ''}>${cellaNuova(n, c[0])}</td>`).join('')}
+  return `<tr class="riga-3d riga-nuova" data-n="${j}"><td class="c-selr no-print"><input type="checkbox" data-seln="${j}" ${selRighe().n.has(n) ? 'checked' : ''} title="Seleziona (Maiusc+clic: tutte quelle in mezzo)"></td>${cols.map(c => `<td data-k="${c[0]}" class="${c[2] === 'n' ? 'n ' : ''}${classeCella(c[0], r)}${AUTO_NUOVA[c[0]] ? ' c-auto' : ''}${obblNuova(c[0], n) ? ' c-obbl' : ''}"${AUTO_NUOVA[c[0]] ? ` title="${AUTO_NUOVA[c[0]]}"` : obblNuova(c[0], n) ? ' title="Obbligatorio"' : ''}>${cellaNuova(n, c[0])}</td>`).join('')}
     <td style="white-space:nowrap"><button class="icona" title="Duplica questa riga con tutti i valori" onclick="duplicaNuova(${j})">⧉</button><button class="icona" title="Togli questa riga" onclick="togliNuova(${j})">✕</button></td></tr>`;
 }
 function ridisegnaNuoveFermo() { // ridisegna le righe senza perdere la posizione nella tabella
@@ -1272,7 +1288,7 @@ function aggiornaCelleNuova(tr, n) { // colori, descrizione, responsabilità, st
   const r = pseudoRiga(n);
   $$('td[data-k]', tr).forEach(td => {
     const k = td.dataset.k;
-    td.className = (td.classList.contains('n') ? 'n ' : '') + classeCella(k, r) + (AUTO_NUOVA[k] ? ' c-auto' : '') + (OBBLIGATORI[k] ? ' c-obbl' : '');
+    td.className = (td.classList.contains('n') ? 'n ' : '') + classeCella(k, r) + (AUTO_NUOVA[k] ? ' c-auto' : '') + (obblNuova(k, n) ? ' c-obbl' : '');
     if (['descrizione', 'responsabilita', 'stato'].includes(k)) td.innerHTML = cellaNuova(n, k);
   });
 }
@@ -1810,7 +1826,7 @@ function aggiornaBarraNuove() {
   const b = $('#barra-nuove'); if (!b) return;
   const inc = S.nuove.filter(n => mancanti(n).length).length;
   $('#bn-testo').innerHTML = `<b>${S.nuove.length}</b> ${S.nuove.length === 1 ? 'nuova' : 'nuove'} · ${inc ? `<span style="color:var(--rosso)">${inc} da completare</span>` : 'tutte compilate'}`;
-  $('#bn-testo').title = 'Obbligatori: SKU, componente, data, Pz KO, motivazione'; // testo corto su una riga: la barra in alto non cambia altezza
+  $('#bn-testo').title = 'Obbligatori: SKU, componente, data, Pz KO, motivazione, operatore se il difetto è del reparto'; // testo corto su una riga: la barra in alto non cambia altezza
   $('#bn-salva').textContent = `Salva ${S.nuove.length === 1 ? 'la riga' : S.nuove.length + ' righe'}`;
 }
 function segnaMancanti() { // evidenzia i campi da compilare; restituisce le righe incomplete
@@ -1996,7 +2012,7 @@ function formRiga(r, pre) {
       <label class="campo largo">Componente<span class="obbl">*</span><select id="e-comp" ${dis || (pf ? '' : 'disabled')}>${opzioniComponenti(pf, d.componente)}</select></label>
       <label class="campo">Pz KO<span class="obbl">*</span><input type="number" min="0" step="1" id="e-pz" value="${esc(d.pz_ko ?? '')}" ${ro}></label>
       <label class="campo largo">Motivazione<span class="obbl">*</span><input id="e-mot" data-lista="dl-motivazioni" autocomplete="off" value="${esc(d.motivazione || '')}" placeholder="Cerca motivazione…" ${ro}><span class="sub" id="e-motinfo" style="font-weight:500">${infoMot(d.motivazione)}</span></label>
-      <label class="campo">Operatore<input id="e-op" list="dl-operatori" value="${esc(d.operatore || '')}" placeholder="Cerca…" ${ro}></label>
+      <label class="campo"><span>Operatore<b class="stella-op" hidden style="color:#e00000"> *</b></span><input id="e-op" list="dl-operatori" value="${esc(d.operatore || '')}" placeholder="Cerca…" ${ro}></label>
       <label class="campo">Materiale richiesto<select id="e-mat" ${dis}>${opzioni(S.ana.materiali, d.materiale)}</select></label>
       <label class="campo"${isMag() ? '' : ' title="Gestito dal magazzino"'}>Stato elaborazione<select id="e-stato" ${isMag() ? dis : 'disabled'}><option ${d.stato_elab !== 'Non Richiedere' ? 'selected' : ''}>Si</option><option ${d.stato_elab === 'Non Richiedere' ? 'selected' : ''}>Non Richiedere</option></select></label>
       <label class="campo largo">Note<input id="e-note" value="${esc(d.note || '')}" ${ro}></label>
@@ -2028,13 +2044,15 @@ function formRiga(r, pre) {
   };
   art.addEventListener('change', aggiornaComp);
   art.addEventListener('input', () => { if (S.compPerPf.has(codiceDaArt(art.value))) aggiornaComp(); });
-  $('#e-mot').addEventListener('input', e => { $('#e-motinfo').innerHTML = infoMot(e.target.value.trim()); e.target.classList.remove('errato'); });
+  $('#e-mot').addEventListener('input', e => { $('#e-motinfo').innerHTML = infoMot(e.target.value.trim()); e.target.classList.remove('errato'); aggStellaOp(); });
+  aggStellaOp();
   const box = $(cont);
   box.addEventListener('input', anteprima); box.addEventListener('change', anteprima);
   // Invio salva solo dai campi senza elenco a tendina (negli altri serve a scegliere il suggerimento)
   $$(cont + ' input:not([list]):not([data-lista])').forEach(el => el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#e-ok').click(); } }));
   if (nuova) setTimeout(() => (pf ? (d.componente ? $('#e-pz') : $('#e-comp')) : $('#e-art')).focus({ preventScroll: true }), 60);
 }
+function aggStellaOp() { const st = $('.stella-op'); if (st && S.form) st.hidden = !opObbligatorio($('#e-mot').value, S.form.base.scheda); } // * rosso sull'operatore quando serve
 function leggiForm() {
   return { data: $('#e-data').value, bollettino: $('#e-boll').value.trim(), conceria: $('#e-conc').value, team_leader: $('#e-tl').value.trim(),
     componente: $('#e-comp').value, pz_ko: $('#e-pz').value, motivazione: $('#e-mot').value.trim(), operatore: $('#e-op').value.trim(),
@@ -2049,6 +2067,7 @@ function validaForm(b) {
   if (!(Number(b.pz_ko) > 0)) { err.push('pz KO'); segna('#e-pz'); }
   if (!S.mot.has(b.motivazione)) { err.push(b.motivazione ? 'motivazione non in elenco' : 'motivazione'); segna('#e-mot'); }
   if (b.operatore && !S.opSet.has(b.operatore)) { err.push('operatore non in elenco'); segna('#e-op'); }
+  else if (!b.operatore && !$('#e-op').readOnly && !$('#e-op').disabled && S.form && opObbligatorio(b.motivazione, S.form.base.scheda)) { err.push('operatore (il difetto è del reparto stesso)'); segna('#e-op'); }
   if (b.team_leader && !S.opSet.has(b.team_leader)) { err.push('team leader non in elenco'); segna('#e-tl'); }
   return err;
 }
