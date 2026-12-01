@@ -316,6 +316,8 @@ body.con-pannello main{padding-bottom:52vh}
 .cella-rep.data{border-style:solid;border-color:var(--ciano-bordo);background:#fff6ef}
 .cella-rep.flag{border-color:var(--verde);background:var(--verde-chiaro);color:var(--verde)}
 .cella-rep.ro{cursor:default}
+#av-tab td.av-num-chiusa{background:#b4ffb3}
+#el-tipo .el-conta{font-weight:500;opacity:.75}
 /* Avanzamento: ogni reparto ha il suo colore (intestazione, colonna e data di entrata piena) */
 .rep-av-taglio{--rc:#a9cbef;--rcl:#eef5fd;--rct:#2f5f8f} /* colori pastello, niente verde */
 .rep-av-prep{--rc:#f3dc95;--rcl:#fdf8e8;--rct:#7d6316}
@@ -681,7 +683,7 @@ const isAdmin = () => S.profilo && S.profilo.ruolo === 'admin';
 
 function prepAnagrafiche(a) {
   S.ana = a;
-  S.prossimo = a.prossimo_numero;
+  S.prossimo = a.prossimo_numero; S.prossimoAcc = a.prossimo_accessori;
   S.mot = new Map(a.motivazioni.map(m => [m[0], { resp: m[1], macro: m[2] }]));
   S.art = new Map(a.articoli.map(x => [x[0], x[1]]));
   S.opSet = new Set(a.operatori);
@@ -2062,12 +2064,15 @@ async function esportaRighe() {
 function vistaElabora() {
   const f = S.filtri.elabora || (S.filtri.elabora = { dal: giorniFa(45) });
   $('#vista').innerHTML = `<div class="card"><div class="riga-flex">
-      <h2 style="margin:0;flex:1">Righe da elaborare</h2>
+      <h2 style="margin:0">Righe da elaborare</h2>
+      <div class="pillole" id="el-tipo" title="Componenti: N° richiesta normale. Accessori: numerazione «N a»">${[['', 'Componenti'], ['accessori', 'Accessori']].map(([k, t]) => `<button type="button" class="${(f.tipo || '') === k ? 'att' : ''}" data-t="${k}">${t}<span class="el-conta"></span></button>`).join('')}</div>
+      <div style="flex:1"></div>
       <label class="campo" style="flex-direction:row;align-items:center;gap:8px">Dal<input type="date" id="el-dal" value="${esc(f.dal)}" style="width:auto"></label>
       <button class="btn" onclick="caricaElabora()">Aggiorna</button></div>
     <p class="sub" style="margin:8px 0 0">Righe con stato "Si" ancora senza N° richiesta, raggruppate per scheda e articolo (anche di giorni diversi). Seleziona le righe e assegna un N° nuovo o quello di una richiesta già aperta.</p>
     <div id="el-vecchie" class="sub"></div></div><div id="el-lista"><div class="vuoto">Caricamento…</div></div>`;
   $('#el-dal').addEventListener('change', caricaElabora);
+  $$('#el-tipo button').forEach(b => b.addEventListener('click', () => { if ((f.tipo || '') === b.dataset.t) return; f.tipo = b.dataset.t; $$('#el-tipo button').forEach(x => x.classList.toggle('att', x === b)); if (S.cache.elabora) disegnaElabora(); }));
   caricaElabora();
 }
 async function caricaElabora() {
@@ -2085,11 +2090,15 @@ async function caricaElabora() {
     aggiornaContaElabora();
   } catch (e) { toast(e.message, 'err'); }
 }
+const eAccRiga = r => r.tm === 'Accessorio'; // righe di accessori (TM del componente): hanno la loro sezione e la numerazione «N a»
 function disegnaElabora() {
-  const righe = S.cache.elabora;
-  if (!righe.length) { $('#el-lista').innerHTML = '<div class="card vuoto">Nessuna riga da elaborare 🎉</div>'; return; }
+  const righe = S.cache.elabora, acc = (S.filtri.elabora.tipo || '') === 'accessori';
+  const nAcc = righe.filter(eAccRiga).length, conta = [righe.length - nAcc, nAcc];
+  $$('#el-tipo .el-conta').forEach((x, k) => { x.textContent = conta[k] ? ' · ' + fmtN(conta[k]) : ''; });
+  const vis = righe.map((r, i) => i).filter(i => eAccRiga(righe[i]) === acc);
+  if (!vis.length) { S.cache.gruppi = []; $('#el-lista').innerHTML = `<div class="card vuoto">${acc ? 'Nessun accessorio da elaborare' : 'Nessun componente da elaborare'} 🎉</div>`; return; }
   const gruppi = new Map();
-  righe.forEach((r, i) => { const k = r.scheda + '|' + (r.sku || ''); if (!gruppi.has(k)) gruppi.set(k, []); gruppi.get(k).push(i); });
+  vis.forEach(i => { const r = righe[i], k = r.scheda + '|' + (r.sku || ''); if (!gruppi.has(k)) gruppi.set(k, []); gruppi.get(k).push(i); });
   S.cache.gruppi = [...gruppi.values()];
   $('#el-lista').innerHTML = S.cache.gruppi.map((idx, g) => {
     const rr = idx.map(i => righe[i]);
@@ -2122,44 +2131,50 @@ async function assegnaN(g) {
   const sku = sel[0].sku || '';
   S.cache.assegna = sel.map(r => r.id);
   S.cache.aperte = new Set();
-  modale(`Assegna N° richiesta · ${fmtN(sel.length)} righe`, `
-    <div id="a-aperte" class="sub" style="margin-bottom:12px">Cerco richieste aperte per ${esc(sku)}…</div>
+  const acc = S.cache.assegnaAcc = (S.filtri.elabora.tipo || '') === 'accessori'; // sezione Accessori: numerazione «N a» e data di assemblaggio
+  modale(`Assegna N° ${acc ? 'accessori' : 'richiesta'} · ${fmtN(sel.length)} righe`, `
+    ${acc ? '<p class="sub" style="margin:0 0 10px">Richiesta accessori: numerazione «N a».</p>' : ''}
+    <div id="a-aperte" class="sub" style="margin-bottom:12px">Cerco richieste ${acc ? 'accessori ' : ''}aperte per ${esc(sku)}…</div>
     <div class="griglia">
-      <label class="campo">N° richiesta<input id="a-num" value="${esc(S.prossimo)}"></label>
+      <label class="campo">N° richiesta<input id="a-num" value="${esc(acc ? S.prossimoAcc : S.prossimo)}"></label>
       <label class="campo">Codice articolo<input id="a-art" value="${esc(sku)}"></label>
       <label class="campo">Data elaborazione<input type="date" id="a-data" value="${oggi()}"></label>
       <label class="campo">Richiedente<input id="a-rich" value="${esc(sc ? (sc.richiedente || sc.nome.toUpperCase()) : '')}"></label>
-      <label class="campo">Entrata taglio<div class="riga-flex" style="flex-wrap:nowrap"><input type="date" id="a-tag"><button class="btn picc" type="button" onclick="$('#a-tag').value=oggi()">Oggi</button></div></label>
+      ${acc ? `<label class="campo">Data assemblaggio<div class="riga-flex" style="flex-wrap:nowrap"><input type="date" id="a-cons"><button class="btn picc" type="button" onclick="$('#a-cons').value=oggi()">Oggi</button></div></label>`
+        : `<label class="campo">Entrata taglio<div class="riga-flex" style="flex-wrap:nowrap"><input type="date" id="a-tag"><button class="btn picc" type="button" onclick="$('#a-tag').value=oggi()">Oggi</button></div></label>`}
       <label class="campo largo">Note<input id="a-note"></label>
     </div>
     <p class="sub" id="a-hint">${esc(sel[0].scheda)} · ${esc(S.art.get(sku) || sel[0].descrizione || '')} · ${fmtN(sel.reduce((a, r) => a + (Number(r.pz_ko) || 0), 0))} pz</p>`,
     `<button class="btn" onclick="chiudiModale()">Annulla</button><button class="btn prim" id="a-ok" onclick="confermaAssegna()">Assegna</button>`);
   $('#a-num').addEventListener('input', aggiornaHintAssegna);
   try {
-    const r = await api('/api/richieste', { query: { stato: 'aperte', q: sku, limit: 50 } });
+    const r = await api('/api/richieste', { query: { stato: 'aperte', q: sku, tipo: acc ? 'accessori' : '', limit: 50 } });
     const tutte = r.richieste.filter(q => q.codice_articolo === sku);
     const aperte = tutte.slice(0, 6);
     S.cache.aperte = new Set(tutte.map(q => q.numero));
     const box = $('#a-aperte'); if (!box) return;
     box.innerHTML = aperte.length
-      ? `Aggiungi a una richiesta aperta per ${esc(sku)}: ` + aperte.map(q => `<button class="btn picc" type="button" data-n="${esc(q.numero)}" onclick="$('#a-num').value=this.dataset.n;aggiornaHintAssegna()" style="margin:2px">N° ${esc(q.numero)} · ${dCorta(q.data_elab)} · ${esc(q.richiedente || '')} · ${fmtN(q.n_righe)} righe</button>`).join('')
+      ? `Aggiungi a una richiesta ${acc ? 'accessori ' : ''}aperta per ${esc(sku)}: ` + aperte.map(q => `<button class="btn picc" type="button" data-n="${esc(q.numero)}" onclick="$('#a-num').value=this.dataset.n;aggiornaHintAssegna()" style="margin:2px">N° ${esc(q.numero)} · ${dCorta(q.data_elab)} · ${esc(q.richiedente || '')} · ${fmtN(q.n_righe)} righe</button>`).join('')
         + (tutte.length > aperte.length ? ` <span class="sub">(+${tutte.length - aperte.length} più vecchie: scrivi il N°)</span>` : '')
-      : `Nessuna richiesta aperta per ${esc(sku)}: verrà creata una richiesta nuova.`;
+      : `Nessuna richiesta ${acc ? 'accessori ' : ''}aperta per ${esc(sku)}: verrà creata una richiesta nuova.`;
   } catch (e) { const box = $('#a-aperte'); if (box) box.textContent = ''; }
 }
 function aggiornaHintAssegna() {
   const esiste = S.cache.aperte && S.cache.aperte.has($('#a-num').value.trim());
-  ['#a-art', '#a-data', '#a-rich', '#a-tag', '#a-note'].forEach(id => { const el = $(id); if (el) el.disabled = esiste; });
+  ['#a-art', '#a-data', '#a-rich', '#a-tag', '#a-cons', '#a-note'].forEach(id => { const el = $(id); if (el) el.disabled = esiste; });
   $('#a-ok').textContent = esiste ? 'Aggiungi alla richiesta' : 'Assegna';
 }
 async function confermaAssegna(aggiungi) {
-  const body = { ids: S.cache.assegna, numero: $('#a-num').value.trim(), codice_articolo: $('#a-art').value.trim(), data_elab: $('#a-data').value,
-    richiedente: $('#a-rich').value.trim(), e_taglio: $('#a-tag').value, note: $('#a-note').value.trim(),
+  const acc = !!S.cache.assegnaAcc;
+  const body = { ids: S.cache.assegna, numero: $('#a-num').value.trim(), tipo: acc ? 'accessori' : '', codice_articolo: $('#a-art').value.trim(), data_elab: $('#a-data').value,
+    richiedente: $('#a-rich').value.trim(), note: $('#a-note').value.trim(),
     aggiungi: !!aggiungi || (S.cache.aperte && S.cache.aperte.has($('#a-num').value.trim())) };
+  if (acc) body.data_consegna = $('#a-cons').value; else body.e_taglio = $('#a-tag').value;
   if (!body.numero) return toast('Indica il N° richiesta', 'err');
+  if (acc && !/^\d+\s*a$/i.test(body.numero)) return toast('Gli accessori hanno la numerazione «N a», es. ' + S.prossimoAcc, 'err');
   try {
     const r = await api('/api/elabora', { method: 'POST', body });
-    S.prossimo = r.prossimo_numero;
+    S.prossimo = r.prossimo_numero; S.prossimoAcc = r.prossimo_accessori;
     chiudiModale();
     toast(r.nuova ? `Richiesta N° ${r.numero} creata` : `Righe aggiunte alla richiesta N° ${r.numero}`, 'ok');
     caricaElabora();
@@ -2173,20 +2188,23 @@ async function confermaAssegna(aggiungi) {
    AVANZAMENTO
    ===================================================================== */
 const REPARTI = [['taglio', 'Taglio', true], ['prep', 'Preparazione', true], ['ting', 'Tingitura', true], ['rma', 'RMA', true], ['assemblaggio', 'Assemblaggio', false]];
+const isAcc = () => S.filtri.av && S.filtri.av.tipo === 'accessori';
 function vistaAvanzamento() {
-  const f = S.filtri.av || (S.filtri.av = { stato: 'aperte', q: '', dal: '', al: '' });
+  const f = S.filtri.av || (S.filtri.av = { tipo: '', stato: 'aperte', q: '', dal: '', al: '' });
   // filtri su una riga sola come in Inserimento dati: il foglio sale in alto
   $('#vista').innerHTML = `<div class="filtri no-print">
+      <div class="pillole" id="av-tipo" title="${f.tipo === 'accessori' ? 'Richieste accessori: numerazione «N a», con data di assemblaggio' : 'Componenti: entrate nei reparti'}">${[['', 'Componenti'], ['accessori', 'Accessori']].map(([k, t]) => `<button type="button" class="${(f.tipo || '') === k ? 'att' : ''}" data-t="${k}">${t}</button>`).join('')}</div>
       <div class="filtro-cerca"><input id="av-q" value="${esc(f.q)}" placeholder="Cerca…" title="N°, articolo, richiedente, note…" autocomplete="off"></div>
       <select id="av-stato" class="filtro-sel" title="Stato">${[['aperte', 'Aperte'], ['chiuse', 'Chiuse'], ['', 'Tutte']].map(([k, t]) => `<option value="${k}" ${f.stato === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <label class="av-date" title="Elaborate dal … al …">Elaborate dal<input type="date" id="av-dal" class="filtro-sel" value="${esc(f.dal)}">al<input type="date" id="av-al" class="filtro-sel" value="${esc(f.al)}"></label>
       <span class="sub" id="av-info"></span>
     </div>
     <div id="av-tab"><div class="vuoto">Caricamento…</div></div>`;
+  $$('#av-tipo button').forEach(b => b.addEventListener('click', () => { if ((f.tipo || '') === b.dataset.t) return; f.tipo = b.dataset.t; vistaAvanzamento(); }));
   $$('#av-stato, #av-dal, #av-al').forEach(el => el.addEventListener('change', caricaAvanzamento));
   let tq; $('#av-q').addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(caricaAvanzamento, 400); });
   $('#av-q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(tq); caricaAvanzamento(); } });
-  if (isMag()) fabDb('Nuova richiesta senza righe', nuovaRichiestaManuale);
+  if (isMag()) fabDb(f.tipo === 'accessori' ? 'Nuova richiesta accessori senza righe' : 'Nuova richiesta senza righe', nuovaRichiestaManuale);
   caricaAvanzamento();
 }
 async function caricaAvanzamento() {
@@ -2194,29 +2212,43 @@ async function caricaAvanzamento() {
   f.stato = $('#av-stato').value; f.q = $('#av-q').value.trim(); f.dal = $('#av-dal').value; f.al = $('#av-al').value;
   const seq = S.seqAv = (S.seqAv || 0) + 1;
   try {
-    const r = await api('/api/richieste', { query: { stato: f.stato, q: f.q, dal: f.dal, al: f.al, limit: 1500 } });
-    S.prossimo = r.prossimo_numero;
+    const r = await api('/api/richieste', { query: { tipo: f.tipo || '', stato: f.stato, q: f.q, dal: f.dal, al: f.al, limit: 1500 } });
+    S.prossimo = r.prossimo_numero; S.prossimoAcc = r.prossimo_accessori;
     if (!$('#av-tab') || seq !== S.seqAv) return;
     S.cache.rich = r.richieste;
     disegnaAvanzamento();
   } catch (e) { toast(e.message, 'err'); }
 }
+const repInfo = k => REPARTI.find(x => x[0] === k) || ['consegna', 'Assemblaggio', false]; // «consegna»: data di assemblaggio degli accessori
+const campoRep = k => k === 'consegna' ? 'data_consegna' : 'e_' + k;
 function cellaRep(rq, i, k) {
-  const conFlag = REPARTI.find(x => x[0] === k)[2];
-  const d = rq['e_' + k], fl = conFlag && rq['f_' + k];
+  const conFlag = repInfo(k)[2];
+  const d = rq[campoRep(k)], fl = conFlag && rq['f_' + k];
   const cls = 'cella-rep' + (d ? ' data' : '') + (fl ? ' flag' : '') + (isMag() ? '' : ' ro');
   const txt = d ? dCorta(d) : '—';
   return `<button class="${cls}" ${isMag() ? `onclick="popRep(event,${i},'${k}')"` : ''} title="${d ? dIt(d) : 'Nessuna data'}${conFlag ? ' · Flag ' + (fl ? 'sì' : 'no') : ''}">${txt}${fl ? ' ✓' : ''}</button>`;
 }
+const numChiusa = q => q.stato === 'Chiusa' ? ' class="av-num-chiusa"' : ''; // richiesta chiusa: N° verde come nelle schede di Inserimento dati
 function disegnaAvanzamento() {
   if (!$('#av-tab')) return;
-  const L = S.cache.rich;
-  $('#av-info').textContent = `${fmtN(L.length)} richieste${L.length >= 1500 ? ' (prime 1.500)' : ''}`;
+  const L = S.cache.rich, acc = isAcc();
+  $('#av-info').textContent = `${fmtN(L.length)} ${acc ? 'richieste accessori' : 'richieste'}${L.length >= 1500 ? ' (prime 1.500)' : ''}`;
   if (!L.length) { $('#av-tab').innerHTML = '<div class="card vuoto">Nessuna richiesta.</div>'; return; }
+  const stato = (q, i) => isMag() ? `<button class="btn picc" onclick="toggleChiusa(${i})">${q.stato === 'Chiusa' ? '<span class="badge b-chiusa">Chiusa</span>' : '<span class="badge b-corso">Aperta</span>'}</button>`
+    : (q.stato === 'Chiusa' ? '<span class="badge b-chiusa">Chiusa</span>' : '<span class="badge b-corso">Aperta</span>');
+  const note = (q, i) => isMag() ? `<span style="cursor:pointer" onclick="modificaNote(${i})">${esc(q.note || '') || '<span class="sub">+ nota</span>'}</span>` : esc(q.note || '');
+  if (acc) { // accessori: N° «N a» e data di assemblaggio
+    $('#av-tab').innerHTML = `<div class="tabwrap tab-alta"><table><thead><tr><th>N°</th><th>Articolo</th><th>Descrizione</th><th>Elaborata</th><th>Richiedente</th><th class="n">Righe</th><th class="n">Pz</th>
+      <th class="rep-av rep-av-assemblaggio" style="text-align:center">Data assemblaggio</th><th>Stato</th><th>Note</th></tr></thead>
+      <tbody>${L.map((q, i) => `<tr><td${numChiusa(q)}><a href="#" onclick="apriDettaglio(${q.id});return false"><b>${esc(q.numero)}</b></a></td><td>${esc(q.codice_articolo || '')}</td><td>${esc(q.descrizione || '')}</td>
+        <td>${dIt(q.data_elab)}</td><td>${esc(q.richiedente || '')}</td><td class="n">${fmtN(q.n_righe)}</td><td class="n">${fmtN(q.pz)}</td>
+        <td class="rep-av rep-av-assemblaggio" style="text-align:center">${cellaRep(q, i, 'consegna')}</td><td>${stato(q, i)}</td><td class="wrap">${note(q, i)}</td></tr>`).join('')}</tbody></table></div>`;
+    return;
+  }
   $('#av-tab').innerHTML = `<div class="tabwrap tab-alta"><table><thead><tr><th>N°</th><th>Articolo</th><th>Descrizione</th><th>Elaborata</th><th>Richiedente</th><th class="n">Righe</th><th class="n">Pz</th>
     ${REPARTI.map(r => `<th class="rep-av rep-av-${r[0]}" style="text-align:center">${r[1]}</th>`).join('')}<th>Stato</th><th>Note</th></tr></thead>
     <tbody>${L.map((q, i) => `<tr>
-      <td><a href="#" onclick="apriDettaglio(${q.id});return false"><b>${esc(q.numero)}</b></a></td><td>${esc(q.codice_articolo || '')}</td><td>${esc(q.descrizione || '')}</td>
+      <td${numChiusa(q)}><a href="#" onclick="apriDettaglio(${q.id});return false"><b>${esc(q.numero)}</b></a></td><td>${esc(q.codice_articolo || '')}</td><td>${esc(q.descrizione || '')}</td>
       <td>${dIt(q.data_elab)}</td><td>${esc(q.richiedente || '')}</td><td class="n">${fmtN(q.n_righe)}</td><td class="n">${fmtN(q.pz)}</td>
       ${REPARTI.map(r => `<td class="rep-av rep-av-${r[0]}" style="text-align:center">${cellaRep(q, i, r[0])}</td>`).join('')}
       <td>${isMag() ? `<button class="btn picc" onclick="toggleChiusa(${i})">${q.stato === 'Chiusa' ? '<span class="badge b-chiusa">Chiusa</span>' : '<span class="badge b-corso">Aperta</span>'}</button>`
@@ -2227,14 +2259,14 @@ function chiudiPop() { const p = $('#pop'); if (p) p.remove(); }
 document.addEventListener('mousedown', e => { const p = $('#pop'); if (p && !p.contains(e.target) && !e.target.closest('.cella-rep')) chiudiPop(); });
 function popRep(ev, i, k) {
   chiudiPop();
-  const q = S.cache.rich[i], rep = REPARTI.find(x => x[0] === k);
+  const q = S.cache.rich[i], rep = repInfo(k);
   const b = ev.currentTarget.getBoundingClientRect();
   const p = document.createElement('div');
   p.className = 'pop'; p.id = 'pop';
   p.style.top = (window.scrollY + b.bottom + 6) + 'px';
   p.style.left = Math.max(8, Math.min(window.scrollX + b.left - 80, window.scrollX + innerWidth - 256)) + 'px';
   p.innerHTML = `<h4>N° ${esc(q.numero)} · entrata ${rep[1]}</h4>
-    <div class="riga-flex" style="flex-wrap:nowrap"><input type="date" id="p-data" value="${esc(q['e_' + k] || '')}"><button class="btn picc" onclick="$('#p-data').value=oggi()">Oggi</button></div>
+    <div class="riga-flex" style="flex-wrap:nowrap"><input type="date" id="p-data" value="${esc(q[campoRep(k)] || '')}"><button class="btn picc" onclick="$('#p-data').value=oggi()">Oggi</button></div>
     ${rep[2] ? `<label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:600"><input type="checkbox" id="p-flag" style="width:auto" ${q['f_' + k] ? 'checked' : ''}> Flag ${rep[1]}</label>` : ''}
     <div class="riga-flex" style="margin-top:12px;justify-content:flex-end"><button class="btn picc" onclick="$('#p-data').value='';${rep[2] ? "$('#p-flag').checked=false;" : ''}">Svuota</button>
       <button class="btn prim picc" onclick="salvaRep(${i},'${k}')">Salva</button></div>`;
@@ -2243,7 +2275,7 @@ function popRep(ev, i, k) {
 }
 async function salvaRep(i, k) {
   const q = S.cache.rich[i];
-  const body = { ['e_' + k]: $('#p-data').value || null };
+  const body = { [campoRep(k)]: $('#p-data').value || null };
   if ($('#p-flag')) body['f_' + k] = $('#p-flag').checked;
   await aggiornaRich(i, body);
   chiudiPop();
@@ -2259,7 +2291,8 @@ async function aggiornaRich(i, body) {
 async function toggleChiusa(i) {
   const q = S.cache.rich[i];
   const chiudi = q.stato !== 'Chiusa';
-  if (chiudi && !q.e_assemblaggio && !confirm(`La richiesta N° ${q.numero} non ha la data di entrata in assemblaggio. Chiuderla comunque?`)) return;
+  if (chiudi && q.tipo !== 'accessori' && !q.e_assemblaggio && !confirm(`La richiesta N° ${q.numero} non ha la data di entrata in assemblaggio. Chiuderla comunque?`)) return;
+  if (chiudi && q.tipo === 'accessori' && !q.data_consegna && !confirm(`La richiesta accessori N° ${q.numero} non ha la data di assemblaggio. Chiuderla comunque?`)) return;
   await aggiornaRich(i, { stato: chiudi ? 'Chiusa' : null });
   if (S.filtri.av.stato) setTimeout(caricaAvanzamento, 400);
 }
@@ -2269,12 +2302,14 @@ function modificaNote(i) {
     `<button class="btn" onclick="chiudiModale()">Annulla</button><button class="btn prim" onclick="aggiornaRich(${i},{note:$('#m-note').value});chiudiModale()">Salva</button>`);
 }
 function campiRichiesta(q = {}) {
+  const acc = q.tipo === 'accessori';
   return `<div class="griglia">
-    <label class="campo">N° richiesta<input id="q-num" value="${esc(q.numero ?? S.prossimo)}"></label>
+    <input type="hidden" id="q-tipo" value="${acc ? 'accessori' : ''}">
+    <label class="campo">N° richiesta<input id="q-num" value="${esc(q.numero ?? (acc ? S.prossimoAcc : S.prossimo))}"></label>
     <label class="campo">Codice articolo<input id="q-art" list="dl-articoli" value="${esc(q.codice_articolo || '')}"></label>
     <label class="campo">Data elaborazione<input type="date" id="q-data" value="${esc(q.data_elab || oggi())}"></label>
     <label class="campo">Richiedente<input id="q-rich" value="${esc(q.richiedente || '')}"></label>
-    ${REPARTI.map(([k, t, fl]) => `<label class="campo">Entrata ${t}<input type="date" id="q-e_${k}" value="${esc(q['e_' + k] || '')}">
+    ${acc ? `<label class="campo">Data assemblaggio<input type="date" id="q-cons" value="${esc(q.data_consegna || '')}"></label>` : REPARTI.map(([k, t, fl]) => `<label class="campo">Entrata ${t}<input type="date" id="q-e_${k}" value="${esc(q['e_' + k] || '')}">
       ${fl ? `<span style="display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" id="q-f_${k}" style="width:auto" ${q['f_' + k] ? 'checked' : ''}> Flag</span>` : ''}</label>`).join('')}
     <label class="campo">Stato<select id="q-stato"><option value="">Aperta</option><option ${q.stato === 'Chiusa' ? 'selected' : ''}>Chiusa</option></select></label>
     <label class="campo largo">Note<input id="q-note" value="${esc(q.note || '')}"></label></div>`;
@@ -2282,15 +2317,17 @@ function campiRichiesta(q = {}) {
 function leggiCampiRichiesta() {
   const b = { numero: $('#q-num').value.trim(), codice_articolo: codiceDaArt($('#q-art').value), data_elab: $('#q-data').value, richiedente: $('#q-rich').value.trim(),
     stato: $('#q-stato').value, note: $('#q-note').value.trim() };
-  REPARTI.forEach(([k, , fl]) => { b['e_' + k] = $('#q-e_' + k).value || null; if (fl) b['f_' + k] = $('#q-f_' + k).checked; });
+  if ($('#q-tipo').value === 'accessori') { b.tipo = 'accessori'; b.data_consegna = $('#q-cons').value || null; }
+  else REPARTI.forEach(([k, , fl]) => { b['e_' + k] = $('#q-e_' + k).value || null; if (fl) b['f_' + k] = $('#q-f_' + k).checked; });
   return b;
 }
 function nuovaRichiestaManuale() {
-  modale('Nuova richiesta senza righe', campiRichiesta({ richiedente: 'MAGAZZINO' }),
+  const acc = isAcc();
+  modale(acc ? 'Nuova richiesta accessori senza righe' : 'Nuova richiesta senza righe', campiRichiesta({ richiedente: 'MAGAZZINO', tipo: acc ? 'accessori' : null }),
     `<button class="btn" onclick="chiudiModale()">Annulla</button><button class="btn prim" onclick="salvaRichiestaManuale()">Crea</button>`);
 }
 async function salvaRichiestaManuale() {
-  try { const r = await api('/api/richieste', { method: 'POST', body: leggiCampiRichiesta() }); S.prossimo = r.prossimo_numero; chiudiModale(); toast('Richiesta creata', 'ok'); caricaAvanzamento(); }
+  try { const r = await api('/api/richieste', { method: 'POST', body: leggiCampiRichiesta() }); S.prossimo = r.prossimo_numero; S.prossimoAcc = r.prossimo_accessori; chiudiModale(); toast('Richiesta creata', 'ok'); caricaAvanzamento(); }
   catch (e) { toast(e.message, 'err'); }
 }
 async function apriDettaglio(id) {
@@ -2305,7 +2342,7 @@ async function apriDettaglio(id) {
     ${righe.length ? `<div class="tabwrap" style="max-height:340px"><table><thead><tr>${isMag() ? '<th><input type="checkbox" onchange="$$(\'.sel-dett\').forEach(c=>c.checked=this.checked)"></th>' : ''}<th>Scheda</th><th>Data</th><th>Componente</th><th class="n">Pz KO</th><th>Motivazione</th><th>Operatore</th><th class="n">€</th><th></th></tr></thead>
       <tbody>${righe.map((r, i) => `<tr>${isMag() ? `<td><input type="checkbox" class="sel-dett" value="${r.id}"></td>` : ''}<td>${esc(r.scheda)}</td><td>${dIt(r.data)}</td><td>${esc(r.componente || '')}</td><td class="n">${fmtN(r.pz_ko)}</td>
         <td>${esc(r.motivazione || '')}</td><td>${esc(r.operatore || '')}</td><td class="n">${fmt(r.totale_eur, 2)}</td><td><button class="icona" onclick="apriRiga(${i}, S.cache.righeDett)">✎</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="sub">Nessuna riga collegata a questo N°.</p>'}`;
-  modale(`Richiesta N° ${esc(q.numero)}`, corpo, isMag() ? `
+  modale(`Richiesta${q.tipo === 'accessori' ? ' accessori' : ''} N° ${esc(q.numero)}`, corpo, isMag() ? `
       ${isAdmin() ? `<button class="btn peric" onclick="eliminaRichiesta(${id})">Elimina</button>` : ''}
       ${righe.length ? `<button class="btn" onclick="scollegaRighe()">Scollega selezionate</button>` : ''}
       <div class="spazio" style="flex:1"></div>
