@@ -350,7 +350,8 @@ body.con-pannello main{padding-bottom:52vh}
 #el-tab > tbody > tr.el-det > td{padding:0 10px 12px;background:color-mix(in srgb,var(--ciano) 18%,#fff);border-bottom:1px solid #e6e6e6;cursor:default}
 .el-det-tab{background:#fff;border:1px solid #e3e3e3}
 .el-det-tab th{position:static;background:#fff;color:var(--tenue);border-bottom:1px solid #e3e3e3;padding:5px 8px}
-.el-det-tab td{padding:5px 8px}#el-lista .bolla-rep{font-size:15px!important;font-weight:700}#el-lista .bolla-sku{color:#433dff}#el-lista .bolla-desc{font-weight:500}
+.el-det-tab td{padding:5px 8px}
+.el-det-tab td.el-mod{width:1%;padding:0 2px}#el-lista .bolla-rep{font-size:15px!important;font-weight:700}#el-lista .bolla-sku{color:#433dff}#el-lista .bolla-desc{font-weight:500}
 
 /* avanzamento */
 .cella-rep{border:1px dashed var(--bordo);background:#fff;border-radius:7px;padding:3px 7px;cursor:pointer;min-width:66px;font-size:12px;text-align:center}
@@ -2252,11 +2253,11 @@ function disegnaElabora() {
       <td class="n">${fmtN(rr.length)}<span class="el-selc" id="el-selc-${g}"></span></td><td class="n el-pz">${fmtN(pz)}</td>
       <td class="el-date">${date.length ? dCorta(date[0]) + (date[0] !== date[date.length - 1] ? ' → ' + dCorta(date[date.length - 1]) : '') : ''}</td><td>${att}</td>
       <td class="el-az"><button class="btn picc" onclick="nonRichiedere(${g})" title="Le righe spuntate restano registrate ma escono da questo elenco">Non richiedere</button><button class="btn prim picc" onclick="assegnaN(${g})">Assegna N°</button></td></tr>
-    <tr class="el-det" id="el-det-${g}" ${aperto ? '' : 'hidden'}><td></td><td colspan="8"><table class="el-det-tab"><thead><tr><th><input type="checkbox" class="el-tutte" data-g="${g}" checked title="Tutte / nessuna"></th>
-      <th>Data</th>${hb ? '<th>Bollettino</th>' : ''}${hc ? '<th>Conceria</th>' : ''}<th>Componente</th><th class="n" style="color:#ff0000">Pz KO</th><th>Motivazione</th>${hn ? '<th>Note</th>' : ''}<th></th></tr></thead>
-      <tbody>${idx.map(i => { const r = righe[i]; return `<tr><td><input type="checkbox" class="sel-${g}" value="${i}" checked></td><td>${dIt(r.data)}</td>
+    <tr class="el-det" id="el-det-${g}" ${aperto ? '' : 'hidden'}><td></td><td colspan="8"><table class="el-det-tab"><thead><tr><th><input type="checkbox" class="el-tutte" data-g="${g}" checked title="Tutte / nessuna"></th><th></th>
+      <th>Data</th>${hb ? '<th>Bollettino</th>' : ''}${hc ? '<th>Conceria</th>' : ''}<th>Componente</th><th class="n" style="color:#ff0000">Pz KO</th><th>Motivazione</th>${hn ? '<th>Note</th>' : ''}</tr></thead>
+      <tbody>${idx.map(i => { const r = righe[i]; return `<tr><td><input type="checkbox" class="sel-${g}" value="${i}" checked></td><td class="el-mod"><button class="icona" onclick="apriRiga(${i}, S.cache.elabora)" title="Modifica la riga">✎</button></td><td>${dIt(r.data)}</td>
         ${hb ? `<td>${esc(r.bollettino || '')}</td>` : ''}${hc ? `<td>${esc(r.conceria || '')}</td>` : ''}<td>${esc(r.componente || '')}</td><td class="n" style="color:#ff0000">${fmtN(r.pz_ko)}</td><td>${esc(r.motivazione || '')}</td>
-        ${hn ? `<td class="wrap">${esc(r.note || '')}</td>` : ''}<td><button class="icona" onclick="apriRiga(${i}, S.cache.elabora)">✎</button></td></tr>`; }).join('')}</tbody></table></td></tr>`;
+        ${hn ? `<td class="wrap">${esc(r.note || '')}</td>` : ''}</tr>`; }).join('')}</tbody></table></td></tr>`;
   }).join('')}</tbody></table></div>`;
 }
 // Da elaborare: un clic sul gruppo apre/chiude le sue righe (resta aperto anche dopo gli aggiornamenti)
