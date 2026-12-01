@@ -525,6 +525,21 @@ tr.sel td{background:#fff4d6!important}
 .da-tab .eur{color:#e60000}
 .da-tab tfoot td{position:sticky;bottom:0;background:#fbff7a;border-top:2px solid #fb8a3c}
 .da-tab .tenue{color:#888;font-style:italic}
+/* filtri incrociati: voci cliccabili, scelte in evidenza, le altre sbiadite */
+.da-tela [data-dim]{cursor:pointer}
+.da-tab tbody tr[data-dim]:hover td{background:#f4f4f4}
+.da-tab tbody tr.da-off td,.da-tab tbody td.da-off{opacity:.38}
+.da-tab tbody tr.da-on td{font-weight:700}
+.da-tab tbody td.comp.da-on{font-weight:700;color:#111}
+.da-svg .da-off{opacity:.28}
+.da-svg path.da-on{stroke:#111;stroke-width:2.5}
+.da-svg rect.da-on{stroke:#111;stroke-width:2.5}
+.da-sel{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px}
+.da-chip{display:inline-flex;align-items:center;gap:4px;border:1.5px solid var(--ciano-scuro);background:var(--ciano);border-radius:999px;padding:2px 4px 2px 10px}
+.da-chip button{border:0;background:transparent;cursor:pointer;color:#555;padding:0 4px;font-size:12px}
+.da-chip button:hover{color:#000}
+.da-sug{font-size:12px}
+#da-info{white-space:nowrap}
 .da-destra{display:flex;flex-direction:column;gap:10px;min-height:0}
 .da-agg{border:3px solid #ff2bd6;background:#f9ff5c;border-radius:10px;text-align:center;padding:8px 10px;color:#b4009f}
 .da-agg div{font-size:19px}
@@ -2722,7 +2737,7 @@ function vistaAnalytics() {
   S.filtri.da = S.filtri.da || { anno: String(new Date().getFullYear()) };
   $('#vista').innerHTML = `<div class="filtri no-print">
       <select id="da-anno" class="filtro-sel" title="Anno"><option>${esc(S.filtri.da.anno)}</option></select>
-      <span class="sub" id="da-info"></span><div class="spazio" style="flex:1"></div>
+      <span class="sub" id="da-info"></span><span id="da-sel" class="da-sel"></span><div class="spazio" style="flex:1"></div>
       <button class="btn" onclick="impostaBorse()" title="Da dove si leggono le borse nette">Borse nette · NEXUS</button>
       <button class="btn" onclick="caricaAnalytics()">Aggiorna</button></div>
     <div class="da-tela">${intestazioneHtml('da-int', false)}
@@ -2747,23 +2762,49 @@ function vistaAnalytics() {
     const w = tip.offsetWidth; tip.style.left = Math.min(e.clientX + 14, innerWidth - w - 8) + 'px'; tip.style.top = (e.clientY + 14) + 'px';
   });
   $('.da-tela').addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+  $('.da-tela').addEventListener('click', e => {
+    const el = e.target.closest('[data-dim]');
+    if (el) { let v = []; try { v = JSON.parse(el.dataset.val); } catch (x) {} selezionaDa(el.dataset.dim, v, e.ctrlKey || e.metaKey); return; }
+    if (e.target.closest('.da-pan') && !e.ctrlKey && !e.metaKey && nSelDa()) { S.filtri.da.sel = {}; caricaAnalytics(true); } // clic su uno spazio vuoto: via i filtri
+  });
   caricaAnalytics();
 }
-async function caricaAnalytics() {
+// --- filtri incrociati come in Power BI: clic su una voce = filtra tutto il report; Ctrl+clic = aggiunge (o toglie) altre voci, anche di altri riquadri ---
+const DA_DIM = { resp: 'Responsabilità', rep: 'Reparto', mot: 'Motivazione', comp: 'Componente', descr: 'Descrizione' };
+const nSelDa = () => Object.values((S.filtri.da && S.filtri.da.sel) || {}).reduce((a, l) => a + l.length, 0);
+function selezionaDa(dim, vals, ctrl) {
+  const f = S.filtri.da, s = f.sel || (f.sel = {}), l = s[dim] || [];
+  if (ctrl) { const tutti = vals.every(v => l.includes(v)); s[dim] = tutti ? l.filter(v => !vals.includes(v)) : [...l, ...vals.filter(v => !l.includes(v))]; if (!s[dim].length) delete s[dim]; }
+  else { const uguale = nSelDa() === vals.length && l.length === vals.length && vals.every(v => l.includes(v)); f.sel = uguale ? {} : { [dim]: [...vals] }; } // stessa voce di nuovo: via il filtro
+  caricaAnalytics(true);
+}
+function togliSelDa(dim, v) { const s = S.filtri.da.sel || {}; if (dim === undefined) S.filtri.da.sel = {}; else { s[dim] = (s[dim] || []).filter(x => x !== v); if (!s[dim].length) delete s[dim]; } caricaAnalytics(true); }
+function statoDa(dim, vals) { // voce scelta / spenta (gli altri valori dello stesso riquadro restano visibili ma sbiaditi)
+  const l = ((S.filtri.da && S.filtri.da.sel) || {})[dim]; if (!l || !l.length) return '';
+  return vals.length && vals.every(v => l.includes(v)) ? 'da-on' : 'da-off';
+}
+const attrDa = (dim, vals) => `data-dim="${dim}" data-val="${esc(JSON.stringify(vals))}"`;
+async function caricaAnalytics(tieni) {
   $('#da-info').textContent = 'Carico…';
+  const pos = tieni ? ['#da-resp', '#da-mot', '#da-descr'].map(id => { const x = $(id); return x ? x.scrollTop : 0; }) : null;
   try {
-    const d = await api('/api/analytics', { query: { anno: S.filtri.da.anno } });
+    const sel = S.filtri.da.sel || {};
+    const d = await api('/api/analytics', { query: { anno: S.filtri.da.anno, f: nSelDa() ? JSON.stringify(sel) : '' } });
     if (!$('#da-resp')) return;
     S.cache.da = d;
     const anni = [...new Set([d.anno, String(new Date().getFullYear()), ...d.anni])].sort().reverse();
     $('#da-anno').innerHTML = anni.map(a => `<option ${a === d.anno ? 'selected' : ''}>${a}</option>`).join('');
     disegnaAnalytics();
+    if (pos) ['#da-resp', '#da-mot', '#da-descr'].forEach((id, k) => { const x = $(id); if (x) x.scrollTop = pos[k]; });
   } catch (e) { if ($('#da-info')) $('#da-info').textContent = ''; toast(e.message, 'err'); }
 }
 function disegnaAnalytics() {
   const d = S.cache.da, t = d.totale || {}, borse = d.borse && d.borse.valore ? Number(d.borse.valore) : null;
-  const totPz = Number(t.pz) || 0, totEur = Number(t.eur) || 0;
-  $('#da-info').textContent = `${fmtN(t.n || 0)} righe · esclusi "Non Richiedere" e "Taglio Floriano"`;
+  const totPz = d.responsabilita.reduce((a, x) => a + (Number(x.pz) || 0), 0), totEur = d.responsabilita.reduce((a, x) => a + (Number(x.eur) || 0), 0); // totali del riquadro Responsabilità
+  $('#da-info').textContent = Number(t.n) === 1 ? '1 riga' : `${fmtN(t.n || 0)} righe`; $('#da-info').title = 'Esclusi "Non Richiedere" e "Taglio Floriano"';
+  const sel = S.filtri.da.sel || {};
+  $('#da-sel').innerHTML = nSelDa() ? Object.entries(sel).map(([k, l]) => l.map(v => `<span class="da-chip" title="${esc(DA_DIM[k])}">${esc(DA_DIM[k])}: <b>${esc(v || (k === 'resp' ? DA_SENZA : '—'))}</b><button type="button" onclick="togliSelDa('${k}', ${esc(JSON.stringify(v))})" title="Togli">✕</button></span>`).join('')).join('')
+    + `<a href="#" onclick="togliSelDa();return false">togli filtri</a>` : '<span class="sub da-sug">Clic su una voce per filtrare · Ctrl+clic per aggiungerne altre</span>';
   // ultimo aggiornamento: l'ultima riga inserita o modificata
   $('#da-ultimo').textContent = t.ultimo ? new Date(t.ultimo).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }).replace(',', '') : '—';
   const b = d.borse || {};
@@ -2773,24 +2814,28 @@ function disegnaAnalytics() {
   const eb = v => borse ? fmt(v / borse, 2) + ' €' : '—';
   const nome = x => x.nome || DA_SENZA;
   $('#da-resp').innerHTML = `<table class="da-tab"><thead><tr><th class="sx">Responsabilità</th><th class="eur">€/Borsa</th><th>Pz KO/Borse Prodotte</th><th>Pz KO</th><th class="eur">Totale Difetti ▾</th></tr></thead>
-    <tbody>${d.responsabilita.map(x => `<tr><td class="sx ${x.nome ? '' : 'tenue'}">${esc(nome(x))}</td><td class="eur">${eb(x.eur)}</td><td>${totPz ? pct(x.pz / totPz) : '—'}</td><td>${fmtN(Math.round(x.pz || 0))}</td><td class="eur">${fmtEur0(x.eur)}</td></tr>`).join('')
+    <tbody>${d.responsabilita.map(x => `<tr ${attrDa('resp', [x.nome || ''])} class="${statoDa('resp', [x.nome || ''])}"><td class="sx ${x.nome ? '' : 'tenue'}">${esc(nome(x))}</td><td class="eur">${eb(x.eur)}</td><td>${totPz ? pct(x.pz / totPz) : '—'}</td><td>${fmtN(Math.round(x.pz || 0))}</td><td class="eur">${fmtEur0(x.eur)}</td></tr>`).join('')
       || '<tr><td colspan="5" class="tenue" style="padding:20px">Nessuna riga in questo anno</td></tr>'}</tbody>
     <tfoot><tr><td class="sx">Totale</td><td class="eur">${eb(totEur)}</td><td>${totPz ? '100,0%' : '—'}</td><td>${fmtN(Math.round(totPz))}</td><td class="eur">${fmtEur0(totEur)}</td></tr></tfoot></table>`;
   // torta: Pz KO per responsabilità
-  const voci = d.responsabilita.filter(x => x.pz > 0).map(x => ({ nome: nome(x), v: Number(x.pz) })).sort((a, b) => b.v - a.v);
+  const voci = d.responsabilita.filter(x => x.pz > 0).map(x => ({ nome: nome(x), k: x.nome || '', v: Number(x.pz) })).sort((a, b) => b.v - a.v);
   const top = voci.slice(0, 7), resto = voci.slice(7), liberi = DA_COLORI.filter((c, i) => !top.some(x => DA_FISSI[i] === x.nome));
   top.forEach(x => { const i = DA_FISSI.indexOf(x.nome); x.col = i >= 0 ? DA_COLORI[i] : liberi.shift(); });
   if (resto.length) top.push({ nome: 'Altre', v: resto.reduce((s, x) => s + x.v, 0), col: '#9a9a9a', det: resto });
+  top.forEach(x => { const ks = x.det ? x.det.map(y => y.k) : [x.k]; x.attr = `${attrDa('resp', ks)} class="${statoDa('resp', ks)}"`; });
   // barre: Pz KO per reparto (foglio)
-  S.cache.daGraf = { torta: top, totPz, reparti: d.reparti.filter(x => x.pz > 0).map(x => ({ nome: x.nome, v: Number(x.pz) })) };
+  S.cache.daGraf = { torta: top, totPz, reparti: d.reparti.filter(x => x.pz > 0).map(x => ({ nome: x.nome, v: Number(x.pz), attr: `${attrDa('rep', [x.nome || ''])} class="${statoDa('rep', [x.nome || ''])}"` })) };
   disegnaGraficiDa();
   // motivazioni e descrizioni: Totale €
-  const tabEur = (titolo, righe, celle) => `<table class="da-tab adatta"><thead><tr>${titolo}<th class="eur">Totale ▾</th></tr></thead>
-    <tbody>${righe.map(x => `<tr>${celle(x)}<td class="eur">${fmtEur0(x.eur)}</td></tr>`).join('')}</tbody>
-    <tfoot><tr><td class="sx" colspan="${titolo.split('<th').length - 1}">Totale</td><td class="eur">${fmtEur0(totEur)}</td></tr></tfoot></table>`;
+  const tabEur = (titolo, righe, riga, celle, tot) => `<table class="da-tab adatta"><thead><tr>${titolo}<th class="eur">Totale ▾</th></tr></thead>
+    <tbody>${righe.map(x => `<tr ${riga(x)}>${celle(x)}<td class="eur">${fmtEur0(x.eur)}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td class="sx" colspan="${titolo.split('<th').length - 1}">Totale</td><td class="eur">${fmtEur0(tot)}</td></tr></tfoot></table>`;
+  // Motivazione: clic sulla motivazione filtra per motivazione, clic sul componente filtra per componente
   $('#da-mot').innerHTML = tabEur('<th class="sx" style="width:56%">Motivazione</th><th class="sx" style="width:30%">Componente</th>', d.motivazioni,
-    x => `<td class="sx" title="${esc(x.motivazione || '')}">${esc(x.motivazione || '')}</td><td class="sx comp" title="${esc(x.componente || '')}">${esc(x.componente || '')}</td>`);
-  $('#da-descr').innerHTML = tabEur('<th class="sx">Descrizione</th>', d.descrizioni, x => `<td class="sx" title="${esc(x.nome || '')}">${esc(x.nome || '')}</td>`);
+    x => `${attrDa('mot', [x.motivazione || ''])} class="${statoDa('mot', [x.motivazione || '']) || statoDa('comp', [x.componente || ''])}"`,
+    x => `<td class="sx" title="${esc(x.motivazione || '')}">${esc(x.motivazione || '')}</td><td class="sx comp ${statoDa('comp', [x.componente || ''])}" ${attrDa('comp', [x.componente || ''])} title="${esc(x.componente || '')}">${esc(x.componente || '')}</td>`, Number((d.totMot || {}).eur) || 0);
+  $('#da-descr').innerHTML = tabEur('<th class="sx">Descrizione</th>', d.descrizioni, x => `${attrDa('descr', [x.nome || ''])} class="${statoDa('descr', [x.nome || ''])}"`,
+    x => `<td class="sx" title="${esc(x.nome || '')}">${esc(x.nome || '')}</td>`, Number((d.totDescr || {}).eur) || 0);
   adattaTabelleDa();
 }
 // tabelle: il carattere si ingrandisce finché la tabella riempie il riquadro, così i valori occupano la cella.
@@ -2852,7 +2897,7 @@ function svgTorta(voci, tot, W, H) {
     }
     fette.forEach((x, i) => {
       const lx = colX[i % col], ly = y0 + Math.floor(i / col) * rh, maxW = colW[i % col] - 18 - larghezzaTesto(' ' + x.p, lf);
-      out += `<g data-tip="${esc(x.tip)}"><rect x="${lx}" y="${ly - lf + 2}" width="11" height="11" rx="2" fill="${x.col}"/>`
+      out += `<g data-tip="${esc(x.tip)}" ${x.attr || ''}><rect x="${lx}" y="${ly - lf + 2}" width="11" height="11" rx="2" fill="${x.col}"/>`
         + `<text x="${lx + 16}" y="${ly}" font-size="${lf}" fill="#222">${esc(taglia(x.nome, maxW, lf))} <tspan fill="#555">${esc(x.p)}</tspan></text></g>`;
     });
   }
@@ -2860,7 +2905,7 @@ function svgTorta(voci, tot, W, H) {
   const spicchi = fette.map(x => {
     const [x0, y0] = P(x.a0, r), [x1, y1] = P(x.a1, r);
     const path = x.f >= 0.9999 ? `M${cx - r} ${cy}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0` : `M${cx} ${cy}L${x0.toFixed(2)} ${y0.toFixed(2)}A${r} ${r} 0 ${x.a1 - x.a0 > Math.PI ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}Z`;
-    return `<path d="${path}" fill="${x.col}" stroke="#fff" stroke-width="2" data-tip="${esc(x.tip)}"/>`;
+    return `<path d="${path}" fill="${x.col}" stroke="#fff" stroke-width="2" data-tip="${esc(x.tip)}" ${x.attr || ''}/>`;
   }).join('');
   if (!legenda) { // etichette fuori dalla torta con la linea di richiamo, spaziate per non sovrapporsi
     for (const lato of [1, -1]) {
@@ -2872,7 +2917,7 @@ function svgTorta(voci, tot, W, H) {
       for (const x of e) {
         const [ax, ay] = P(x.am, r + 2), [bx] = P(x.am, r + 14), ex = cx + lato * (r + 30);
         out += `<polyline points="${ax.toFixed(1)},${ay.toFixed(1)} ${bx.toFixed(1)},${x.y.toFixed(1)} ${ex.toFixed(1)},${x.y.toFixed(1)}" fill="none" stroke="#999" stroke-width="1"/>`
-          + `<text x="${(ex + lato * 4).toFixed(1)}" y="${(x.y - 2).toFixed(1)}" font-size="${fs}" text-anchor="${lato > 0 ? 'start' : 'end'}" fill="#222" data-tip="${esc(x.tip)}">${esc(x.nome)}<tspan x="${(ex + lato * 4).toFixed(1)}" dy="${lh}" fill="#555">${esc(x.p)}</tspan></text>`;
+          + `<text x="${(ex + lato * 4).toFixed(1)}" y="${(x.y - 2).toFixed(1)}" font-size="${fs}" text-anchor="${lato > 0 ? 'start' : 'end'}" fill="#222" data-tip="${esc(x.tip)}" ${x.attr || ''}>${esc(x.nome)}<tspan x="${(ex + lato * 4).toFixed(1)}" dy="${lh}" fill="#555">${esc(x.p)}</tspan></text>`;
       }
     }
   }
@@ -2894,10 +2939,10 @@ function svgBarre(voci, W, H) {
     <line x1="${sx}" x2="${W - dx}" y1="${base}" y2="${base}" stroke="#c9c9c9"/>
     ${voci.map((x, i) => {
       const h = Math.max(1, (x.v / max) * (base - top)), X = sx + i * passo + (passo - bw) / 2, cxx = X + bw / 2, tip = `<b>${esc(x.nome)}</b><br>Pz KO ${fmtN(Math.round(x.v))}`;
-      return `<rect x="${X.toFixed(1)}" y="${(base - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="#fbbf93" stroke="#f08a4b" stroke-width="1.5" data-tip="${esc(tip)}"/>`
+      return `<rect x="${X.toFixed(1)}" y="${(base - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="#fbbf93" stroke="#f08a4b" stroke-width="1.5" data-tip="${esc(tip)}" ${x.attr || ""}/>`
         + `<text x="${cxx.toFixed(1)}" y="${(base - h - 6).toFixed(1)}" font-size="${fs}" text-anchor="middle" fill="#222">${fmtN(Math.round(x.v))}</text>`
-        + (dritti ? `<text x="${cxx.toFixed(1)}" y="${base + fs + 6}" font-size="${fs}" text-anchor="middle" fill="#222" data-tip="${esc(tip)}">${esc(nomi[i])}</text>`
-          : `<text transform="translate(${(cxx + 4).toFixed(1)} ${base + 12}) rotate(-35)" font-size="${fs}" text-anchor="end" fill="#222" data-tip="${esc(tip)}">${esc(nomi[i])}</text>`);
+        + (dritti ? `<text x="${cxx.toFixed(1)}" y="${base + fs + 6}" font-size="${fs}" text-anchor="middle" fill="#222" data-tip="${esc(tip)}" ${x.attr || ''}>${esc(nomi[i])}</text>`
+          : `<text transform="translate(${(cxx + 4).toFixed(1)} ${base + 12}) rotate(-35)" font-size="${fs}" text-anchor="end" fill="#222" data-tip="${esc(tip)}" ${x.attr || ''}>${esc(nomi[i])}</text>`);
     }).join('')}</svg>`;
 }
 async function impostaBorse() {
