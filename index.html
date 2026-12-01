@@ -1541,7 +1541,7 @@ async function ricalcolaSelRighe() {
 
 /* --- menu con ricerca (Inserimento: Componente e Motivazione, anche nella finestra della riga): si scrive per cercare,
    frecce + Invio (o clic) per scegliere, Esc per chiudere --- */
-const MR_SEL = 'tr.riga-nuova select[data-f="componente"], tr.riga-nuova input[data-f="motivazione"], #e-comp, #e-mot';
+const MR_SEL = 'tr.riga-nuova select[data-f="componente"], tr.riga-nuova input[data-f="motivazione"], #e-comp, #e-mot, #el-art';
 let MR = null;
 const mrNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 function mrVoci(el) {
@@ -2106,12 +2106,16 @@ function vistaElabora() {
   $('#vista').innerHTML = `<div class="card"><div class="riga-flex">
       <h2 style="margin:0">Righe da elaborare</h2>
       <div class="pillole" id="el-tipo" title="Componenti: N° richiesta normale. Accessori: numerazione «N a»">${[['', 'Componenti'], ['accessori', 'Accessori']].map(([k, t]) => `<button type="button" class="${(f.tipo || '') === k ? 'att' : ''}" data-t="${k}">${t}<span class="el-conta"></span></button>`).join('')}</div>
+      <select id="el-art" class="filtro-sel" style="max-width:440px" title="Filtra per articolo: escono le righe di tutti i reparti, divise per reparto (si può digitare per cercare)"><option value="">Tutti gli articoli</option></select>
+      <button type="button" class="icona nascosto" id="el-art-x" title="Togli il filtro articolo">✕</button>
       <div style="flex:1"></div>
       <label class="campo" style="flex-direction:row;align-items:center;gap:8px">Dal<input type="date" id="el-dal" value="${esc(f.dal)}" style="width:auto"></label>
       <button class="btn" onclick="caricaElabora()">Aggiorna</button></div>
     <p class="sub" style="margin:8px 0 0">Righe con stato "Si" ancora senza N° richiesta, raggruppate per scheda e articolo (anche di giorni diversi). Seleziona le righe e assegna un N° nuovo o quello di una richiesta già aperta.</p>
     <div id="el-vecchie" class="sub"></div></div><div id="el-lista"><div class="vuoto">Caricamento…</div></div>`;
   $('#el-dal').addEventListener('change', caricaElabora);
+  $('#el-art').addEventListener('change', e => { f.art = e.target.value; if (S.cache.elabora) disegnaElabora(); });
+  $('#el-art-x').addEventListener('click', () => { f.art = ''; if (S.cache.elabora) disegnaElabora(); });
   $$('#el-tipo button').forEach(b => b.addEventListener('click', () => { if ((f.tipo || '') === b.dataset.t) return; f.tipo = b.dataset.t; $$('#el-tipo button').forEach(x => x.classList.toggle('att', x === b)); if (S.cache.elabora) disegnaElabora(); }));
   caricaElabora();
 }
@@ -2135,11 +2139,22 @@ function disegnaElabora() {
   const righe = S.cache.elabora, acc = (S.filtri.elabora.tipo || '') === 'accessori';
   const nAcc = righe.filter(eAccRiga).length, conta = [righe.length - nAcc, nAcc];
   $$('#el-tipo .el-conta').forEach((x, k) => { x.textContent = conta[k] ? ' · ' + fmtN(conta[k]) : ''; });
-  const vis = righe.map((r, i) => i).filter(i => eAccRiga(righe[i]) === acc);
+  // filtro articolo: elenco degli articoli della sezione scelta, con quanti reparti li hanno inseriti
+  const fe = S.filtri.elabora, artDi = r => r.sku || '—', arts = new Map();
+  righe.forEach(r => { if (eAccRiga(r) !== acc) return; const k = artDi(r), a = arts.get(k) || { d: r.descrizione || '', rep: new Set(), n: 0 }; a.rep.add(r.scheda); a.n++; arts.set(k, a); });
+  if (fe.art && !arts.has(fe.art)) fe.art = '';
+  const sa = $('#el-art');
+  if (sa) {
+    sa.innerHTML = '<option value="">Tutti gli articoli</option>' + [...arts].sort((a, b) => a[0].localeCompare(b[0])).map(([k, a]) =>
+      `<option value="${esc(k)}" ${k === fe.art ? 'selected' : ''}>${esc(k)}${a.d ? ' — ' + esc(a.d) : ''} · ${a.rep.size} ${a.rep.size === 1 ? 'reparto' : 'reparti'} · ${fmtN(a.n)} righe</option>`).join('');
+    sa.value = fe.art || ''; sa.classList.toggle('att', !!fe.art); $('#el-art-x').classList.toggle('nascosto', !fe.art);
+  }
+  const vis = righe.map((r, i) => i).filter(i => eAccRiga(righe[i]) === acc && (!fe.art || artDi(righe[i]) === fe.art));
   if (!vis.length) { S.cache.gruppi = []; $('#el-lista').innerHTML = `<div class="card vuoto">${acc ? 'Nessun accessorio da elaborare' : 'Nessun componente da elaborare'} 🎉</div>`; return; }
   const gruppi = new Map();
   vis.forEach(i => { const r = righe[i], k = r.scheda + '|' + (r.sku || ''); if (!gruppi.has(k)) gruppi.set(k, []); gruppi.get(k).push(i); });
   S.cache.gruppi = [...gruppi.values()];
+  if (fe.art) S.cache.gruppi.sort((a, b) => String(righe[a[0]].scheda || '').localeCompare(String(righe[b[0]].scheda || ''))); // un articolo: un riquadro per reparto, in ordine
   $('#el-lista').innerHTML = S.cache.gruppi.map((idx, g) => {
     const rr = idx.map(i => righe[i]);
     const pz = rr.reduce((a, r) => a + (Number(r.pz_ko) || 0), 0);
