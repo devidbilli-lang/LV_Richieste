@@ -318,7 +318,39 @@ body.con-pannello main{padding-bottom:52vh}
 .gruppo-testa{display:flex;gap:12px;align-items:center;padding:10px 12px;background:var(--ciano);border-bottom:1px solid var(--bordo);flex-wrap:wrap}
 .gruppo-testa b{font-size:15px}
 #el-lista .gruppo-testa .bolla{font-size:14px;padding:3px 12px}#el-lista .gruppo{border:2px solid var(--ciano-bordo)}#el-lista .gruppo-testa{background:color-mix(in srgb,var(--ciano) 40%,#fff);border-bottom:2px solid var(--ciano-bordo)} /* testata nel colore dell'app ma più chiaro, bordo nel colore dell'app */
-#el-lista tbody tr:nth-child(odd) td{background:#fff}#el-lista tbody tr:nth-child(even) td{background:#f0f0f0} /* righe alternate: bianca e grigia */#el-lista .bolla-rep{font-size:15px!important;font-weight:700}#el-lista .bolla-sku{color:#433dff}#el-lista .bolla-desc{font-weight:500}
+#el-lista .el-det-tab tbody tr:nth-child(odd) td{background:#fff}#el-lista .el-det-tab tbody tr:nth-child(even) td{background:#f0f0f0} /* righe alternate: bianca e grigia */
+/* Da elaborare: una riga per gruppo, dettaglio apribile */
+.el-dal{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--tenue)}
+.el-dal input{width:auto;padding:4px 8px}
+.el-aiuto{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;border:1.5px solid var(--bordo);color:var(--tenue);font-weight:700;font-size:12px;cursor:help;flex:0 0 auto}
+.el-rep{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.el-rep:empty{display:none}
+.el-rep button{border:1.5px solid var(--bordo);background:#fff;border-radius:999px;padding:3px 11px;font-size:12.5px;cursor:pointer;color:#333}
+.el-rep button b{font-weight:700;margin-left:6px}
+.el-rep button.att{background:var(--ciano);border-color:var(--ciano-scuro);color:#000}
+#el-vecchie:empty{display:none}
+#el-vecchie{margin:0 0 6px}
+#el-tab > tbody > tr.el-g > td{padding:7px 10px;border-bottom:1px solid #e6e6e6;background:#fff;cursor:pointer}
+#el-tab > tbody > tr.el-g:hover > td{background:#fafafa}
+#el-tab > tbody > tr.el-g.aperto > td{background:color-mix(in srgb,var(--ciano) 55%,#fff);font-weight:600;border-bottom:0}
+#el-tab .el-fr{width:26px;padding-left:6px;padding-right:0;color:var(--tenue)}
+#el-tab .el-fr span{display:inline-block;transition:transform .12s}
+#el-tab tr.el-g.aperto .el-fr span{transform:rotate(90deg)}
+#el-tab .el-rep-c{font-weight:700}
+#el-tab .el-sku{color:#433dff;font-style:italic}
+#el-tab .el-desc{white-space:normal;min-width:140px}
+#el-tab .el-pz{color:#ff0000}
+#el-tab .el-selc{color:var(--tenue);font-size:12px;font-weight:400}
+#el-tab .el-az{text-align:right;white-space:nowrap}
+#el-tab .el-az .btn{margin-left:6px}
+.el-att{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700;white-space:nowrap}
+.el-att.ok{background:#d9f7e1;color:#18733a}
+.el-att.medio{background:#fff1bf;color:#8a6200}
+.el-att.tardi{background:#ffd9d9;color:#b3261e}
+#el-tab > tbody > tr.el-det > td{padding:0 10px 12px;background:color-mix(in srgb,var(--ciano) 18%,#fff);border-bottom:1px solid #e6e6e6;cursor:default}
+.el-det-tab{background:#fff;border:1px solid #e3e3e3}
+.el-det-tab th{position:static;background:#fff;color:var(--tenue);border-bottom:1px solid #e3e3e3;padding:5px 8px}
+.el-det-tab td{padding:5px 8px}#el-lista .bolla-rep{font-size:15px!important;font-weight:700}#el-lista .bolla-sku{color:#433dff}#el-lista .bolla-desc{font-weight:500}
 
 /* avanzamento */
 .cella-rep{border:1px dashed var(--bordo);background:#fff;border-radius:7px;padding:3px 7px;cursor:pointer;min-width:66px;font-size:12px;text-align:center}
@@ -2135,20 +2167,30 @@ async function esportaRighe() {
    ===================================================================== */
 function vistaElabora() {
   const f = S.filtri.elabora || (S.filtri.elabora = { dal: giorniFa(45) });
-  $('#vista').innerHTML = `<div class="card"><div class="riga-flex">
-      <h2 style="margin:0">Righe da elaborare</h2>
+  if (!f.aperti) f.aperti = new Set();
+  $('#vista').innerHTML = `<div class="filtri no-print el-barra">
       <div class="pillole" id="el-tipo" title="Componenti: N° richiesta normale. Accessori: numerazione «N a»">${[['', 'Componenti'], ['accessori', 'Accessori']].map(([k, t]) => `<button type="button" class="${(f.tipo || '') === k ? 'att' : ''}" data-t="${k}">${t}<span class="el-conta"></span></button>`).join('')}</div>
       <select id="el-art" class="filtro-sel" style="max-width:440px" title="Filtra per articolo: escono le righe di tutti i reparti, divise per reparto (si può digitare per cercare)"><option value="">Tutti gli articoli</option></select>
       <button type="button" class="icona nascosto" id="el-art-x" title="Togli il filtro articolo">✕</button>
-      <div style="flex:1"></div>
-      <label class="campo" style="flex-direction:row;align-items:center;gap:8px">Dal<input type="date" id="el-dal" value="${esc(f.dal)}" style="width:auto"></label>
-      <button class="btn" onclick="caricaElabora()">Aggiorna</button></div>
-    <p class="sub" style="margin:8px 0 0">Righe con stato "Si" ancora senza N° richiesta, raggruppate per scheda e articolo (anche di giorni diversi). Seleziona le righe e assegna un N° nuovo o quello di una richiesta già aperta.</p>
-    <div id="el-vecchie" class="sub"></div></div><div id="el-lista"><div class="vuoto">Caricamento…</div></div>`;
+      <label class="el-dal">Dal<input type="date" id="el-dal" value="${esc(f.dal)}"></label>
+      <button class="btn picc" onclick="caricaElabora()">Aggiorna</button>
+      <span class="el-aiuto" title="Righe con stato «Si» ancora senza N° richiesta, raggruppate per reparto e articolo (anche di giorni diversi). In cima i gruppi che aspettano da più tempo. Clic su un gruppo per vedere le righe e togliere la spunta a quelle da non includere, poi Assegna N° (nuovo o di una richiesta già aperta).">?</span>
+      <span class="spazio"></span><span id="el-info" class="sub"></span>
+    </div>
+    <div id="el-rep" class="el-rep no-print"></div>
+    <div id="el-vecchie" class="sub"></div>
+    <div id="el-lista"><div class="vuoto">Caricamento…</div></div>`;
   $('#el-dal').addEventListener('change', caricaElabora);
   $('#el-art').addEventListener('change', e => { f.art = e.target.value; if (S.cache.elabora) disegnaElabora(); });
   $('#el-art-x').addEventListener('click', () => { f.art = ''; if (S.cache.elabora) disegnaElabora(); });
   $$('#el-tipo button').forEach(b => b.addEventListener('click', () => { if ((f.tipo || '') === b.dataset.t) return; f.tipo = b.dataset.t; $$('#el-tipo button').forEach(x => x.classList.toggle('att', x === b)); if (S.cache.elabora) disegnaElabora(); }));
+  $('#el-rep').addEventListener('click', e => { const b = e.target.closest('button[data-r]'); if (!b) return; f.rep = b.dataset.r; disegnaElabora(); });
+  $('#el-lista').addEventListener('change', e => { // spunte del dettaglio: «tutte» e conteggio sul gruppo
+    const t = e.target; if (!t.matches('input[type=checkbox]')) return;
+    const g = Number(t.dataset.g ?? (t.className.match(/sel-(\d+)/) || [])[1]);
+    if (t.classList.contains('el-tutte')) $$('.sel-' + g).forEach(c => { c.checked = t.checked; });
+    contaSelEl(g);
+  });
   caricaElabora();
 }
 async function caricaElabora() {
@@ -2168,11 +2210,12 @@ async function caricaElabora() {
 }
 const eAccRiga = r => r.tm === 'Accessorio'; // righe di accessori (TM del componente): hanno la loro sezione e la numerazione «N a»
 function disegnaElabora() {
-  const righe = S.cache.elabora, acc = (S.filtri.elabora.tipo || '') === 'accessori';
+  const righe = S.cache.elabora, fe = S.filtri.elabora, acc = (fe.tipo || '') === 'accessori';
+  if (!fe.aperti) fe.aperti = new Set();
   const nAcc = righe.filter(eAccRiga).length, conta = [righe.length - nAcc, nAcc];
   $$('#el-tipo .el-conta').forEach((x, k) => { x.textContent = conta[k] ? ' · ' + fmtN(conta[k]) : ''; });
   // filtro articolo: elenco degli articoli della sezione scelta, con quanti reparti li hanno inseriti
-  const fe = S.filtri.elabora, artDi = r => r.sku || '—', arts = new Map();
+  const artDi = r => r.sku || '—', arts = new Map();
   righe.forEach(r => { if (eAccRiga(r) !== acc) return; const k = artDi(r), a = arts.get(k) || { d: r.descrizione || '', rep: new Set(), n: 0 }; a.rep.add(r.scheda); a.n++; arts.set(k, a); });
   if (fe.art && !arts.has(fe.art)) fe.art = '';
   const sa = $('#el-art');
@@ -2181,27 +2224,53 @@ function disegnaElabora() {
       `<option value="${esc(k)}" ${k === fe.art ? 'selected' : ''}>${esc(k)}${a.d ? ' — ' + esc(a.d) : ''} · ${a.rep.size} ${a.rep.size === 1 ? 'reparto' : 'reparti'} · ${fmtN(a.n)} righe</option>`).join('');
     sa.value = fe.art || ''; sa.classList.toggle('att', !!fe.art); $('#el-art-x').classList.toggle('nascosto', !fe.art);
   }
-  const vis = righe.map((r, i) => i).filter(i => eAccRiga(righe[i]) === acc && (!fe.art || artDi(righe[i]) === fe.art));
-  if (!vis.length) { S.cache.gruppi = []; $('#el-lista').innerHTML = `<div class="card vuoto">${acc ? 'Nessun accessorio da elaborare' : 'Nessun componente da elaborare'} 🎉</div>`; return; }
+  const base = righe.map((r, i) => i).filter(i => eAccRiga(righe[i]) === acc && (!fe.art || artDi(righe[i]) === fe.art));
+  // pillole dei reparti con il numero di righe: un clic e resta solo quel reparto
+  const perRep = new Map(); base.forEach(i => { const k = righe[i].scheda || ''; perRep.set(k, (perRep.get(k) || 0) + 1); });
+  if (fe.rep && !perRep.has(fe.rep)) fe.rep = '';
+  $('#el-rep').innerHTML = perRep.size > 1 || fe.rep ? [['', 'Tutti', base.length], ...[...perRep].sort((a, b) => a[0].localeCompare(b[0])).map(([k, n]) => [k, k || '—', n])]
+    .map(([k, t, n]) => `<button type="button" class="${(fe.rep || '') === k ? 'att' : ''}" data-r="${esc(k)}">${esc(t)}<b>${fmtN(n)}</b></button>`).join('') : '';
+  const vis = base.filter(i => !fe.rep || (righe[i].scheda || '') === fe.rep);
+  if (!vis.length) { S.cache.gruppi = []; $('#el-info').textContent = ''; $('#el-lista').innerHTML = `<div class="card vuoto">${acc ? 'Nessun accessorio da elaborare' : 'Nessun componente da elaborare'} 🎉</div>`; return; }
   const gruppi = new Map();
   vis.forEach(i => { const r = righe[i], k = r.scheda + '|' + (r.sku || ''); if (!gruppi.has(k)) gruppi.set(k, []); gruppi.get(k).push(i); });
+  const primaData = idx => idx.map(i => righe[i].data).filter(Boolean).sort()[0] || '9999';
   S.cache.gruppi = [...gruppi.values()];
-  if (fe.art) S.cache.gruppi.sort((a, b) => String(righe[a[0]].scheda || '').localeCompare(String(righe[b[0]].scheda || ''))); // un articolo: un riquadro per reparto, in ordine
-  $('#el-lista').innerHTML = S.cache.gruppi.map((idx, g) => {
-    const rr = idx.map(i => righe[i]);
-    const pz = rr.reduce((a, r) => a + (Number(r.pz_ko) || 0), 0);
-    const date = rr.map(r => r.data).filter(Boolean).sort();
-    return `<div class="gruppo"><div class="gruppo-testa">
-      <span class="bolla bolla-rep">${esc(rr[0].scheda)}</span><span class="bolla bolla-sku">${esc(rr[0].sku || '—')}</span>${rr[0].descrizione ? `<span class="bolla bolla-desc">${esc(rr[0].descrizione)}</span>` : ''}
-      <span class="sub">${fmtN(rr.length)} righe · ${fmtN(pz)} pz · ${date.length ? (dIt(date[0]) + (date[0] !== date[date.length - 1] ? ' → ' + dIt(date[date.length - 1]) : '')) : ''}</span>
-      <div class="spazio" style="flex:1"></div><button class="btn picc" onclick="nonRichiedere(${g})" title="Le righe selezionate restano registrate ma escono da questo elenco">Non richiedere</button>
-      <button class="btn prim picc" onclick="assegnaN(${g})">Assegna N°</button></div>
-      <div class="tabwrap" style="border:0;border-radius:0"><table><thead><tr><th><input type="checkbox" checked onchange="$$('.sel-${g}').forEach(c=>c.checked=this.checked)"></th>
-        <th>Data</th><th>Bollettino</th><th>Conceria</th><th>Componente</th><th class="n" style="color:#ff0000">Pz KO</th><th>Motivazione</th><th>Note</th><th></th></tr></thead>
+  if (fe.art) S.cache.gruppi.sort((a, b) => String(righe[a[0]].scheda || '').localeCompare(String(righe[b[0]].scheda || ''))); // un articolo: un gruppo per reparto, in ordine
+  else S.cache.gruppi.sort((a, b) => primaData(a).localeCompare(primaData(b)) || String(righe[a[0]].scheda || '').localeCompare(String(righe[b[0]].scheda || ''))); // prima chi aspetta da più tempo
+  const oggiMs = new Date(oggi() + 'T00:00:00').getTime(), pzTot = vis.reduce((a, i) => a + (Number(righe[i].pz_ko) || 0), 0);
+  $('#el-info').innerHTML = `${fmtN(S.cache.gruppi.length)} gruppi · ${fmtN(vis.length)} righe · ${fmtN(pzTot)} pz · <a href="#" onclick="apriTuttiEl(true);return false">apri tutti</a> · <a href="#" onclick="apriTuttiEl(false);return false">chiudi tutti</a>`;
+  $('#el-lista').innerHTML = `<div class="tabwrap el-wrap"><table id="el-tab"><thead><tr><th class="el-fr"></th><th>Reparto</th><th>Articolo</th><th>Descrizione</th><th class="n">Righe</th><th class="n" style="color:#ff0000">Pz KO</th><th>Date</th><th>Attesa</th><th></th></tr></thead><tbody>${S.cache.gruppi.map((idx, g) => {
+    const rr = idx.map(i => righe[i]), k = rr[0].scheda + '|' + (rr[0].sku || ''), aperto = fe.aperti.has(k);
+    const pz = rr.reduce((a, r) => a + (Number(r.pz_ko) || 0), 0), date = rr.map(r => r.data).filter(Boolean).sort();
+    const gg = date.length ? Math.max(0, Math.round((oggiMs - new Date(date[0] + 'T00:00:00').getTime()) / 864e5)) : null;
+    const att = gg === null ? '' : `<span class="el-att ${gg <= 2 ? 'ok' : gg <= 5 ? 'medio' : 'tardi'}" title="Dalla riga più vecchia del gruppo">${gg === 0 ? 'oggi' : gg === 1 ? '1 giorno' : gg + ' giorni'}</span>`;
+    const ha = c => rr.some(r => String(r[c] ?? '').trim()); // colonne vuote nel gruppo: nascoste
+    const hb = ha('bollettino'), hc = ha('conceria'), hn = ha('note');
+    return `<tr class="el-g${aperto ? ' aperto' : ''}" data-g="${g}" data-k="${esc(k)}" onclick="apriGruppoEl(event,${g})" title="Clic per vedere le righe">
+      <td class="el-fr"><span>▸</span></td><td class="el-rep-c">${esc(rr[0].scheda)}</td><td class="el-sku">${esc(rr[0].sku || '—')}</td><td class="el-desc">${esc(rr[0].descrizione || '')}</td>
+      <td class="n">${fmtN(rr.length)}<span class="el-selc" id="el-selc-${g}"></span></td><td class="n el-pz">${fmtN(pz)}</td>
+      <td class="el-date">${date.length ? dCorta(date[0]) + (date[0] !== date[date.length - 1] ? ' → ' + dCorta(date[date.length - 1]) : '') : ''}</td><td>${att}</td>
+      <td class="el-az"><button class="btn picc" onclick="nonRichiedere(${g})" title="Le righe spuntate restano registrate ma escono da questo elenco">Non richiedere</button><button class="btn prim picc" onclick="assegnaN(${g})">Assegna N°</button></td></tr>
+    <tr class="el-det" id="el-det-${g}" ${aperto ? '' : 'hidden'}><td></td><td colspan="8"><table class="el-det-tab"><thead><tr><th><input type="checkbox" class="el-tutte" data-g="${g}" checked title="Tutte / nessuna"></th>
+      <th>Data</th>${hb ? '<th>Bollettino</th>' : ''}${hc ? '<th>Conceria</th>' : ''}<th>Componente</th><th class="n" style="color:#ff0000">Pz KO</th><th>Motivazione</th>${hn ? '<th>Note</th>' : ''}<th></th></tr></thead>
       <tbody>${idx.map(i => { const r = righe[i]; return `<tr><td><input type="checkbox" class="sel-${g}" value="${i}" checked></td><td>${dIt(r.data)}</td>
-        <td>${esc(r.bollettino || '')}</td><td>${esc(r.conceria || '')}</td><td>${esc(r.componente || '')}</td><td class="n" style="color:#ff0000">${fmtN(r.pz_ko)}</td><td>${esc(r.motivazione || '')}</td>
-        <td class="wrap">${esc(r.note || '')}</td><td><button class="icona" onclick="apriRiga(${i}, S.cache.elabora)">✎</button></td></tr>`; }).join('')}</tbody></table></div></div>`;
-  }).join('');
+        ${hb ? `<td>${esc(r.bollettino || '')}</td>` : ''}${hc ? `<td>${esc(r.conceria || '')}</td>` : ''}<td>${esc(r.componente || '')}</td><td class="n" style="color:#ff0000">${fmtN(r.pz_ko)}</td><td>${esc(r.motivazione || '')}</td>
+        ${hn ? `<td class="wrap">${esc(r.note || '')}</td>` : ''}<td><button class="icona" onclick="apriRiga(${i}, S.cache.elabora)">✎</button></td></tr>`; }).join('')}</tbody></table></td></tr>`;
+  }).join('')}</tbody></table></div>`;
+}
+// Da elaborare: un clic sul gruppo apre/chiude le sue righe (resta aperto anche dopo gli aggiornamenti)
+function apriGruppoEl(ev, g, forza) {
+  if (ev && ev.target.closest('button, input, a, select')) return;
+  const tr = $(`#el-tab tr.el-g[data-g="${g}"]`), det = $('#el-det-' + g); if (!tr || !det) return;
+  const ap = forza ?? det.hidden; det.hidden = !ap; tr.classList.toggle('aperto', ap);
+  const fe = S.filtri.elabora; if (ap) fe.aperti.add(tr.dataset.k); else fe.aperti.delete(tr.dataset.k);
+}
+function apriTuttiEl(ap) { (S.cache.gruppi || []).forEach((x, g) => apriGruppoEl(null, g, ap)); }
+function contaSelEl(g) { // «3 di 4» sul gruppo quando qualche riga non è spuntata
+  const c = $$('.sel-' + g), n = c.filter(x => x.checked).length, el = $('#el-selc-' + g), tt = $(`.el-tutte[data-g="${g}"]`);
+  if (el) el.textContent = n < c.length ? ` (${n} spuntate)` : '';
+  if (tt) { tt.checked = n === c.length; tt.indeterminate = n > 0 && n < c.length; }
 }
 async function nonRichiedere(g) {
   const ids = $$('.sel-' + g).filter(c => c.checked).map(c => S.cache.elabora[Number(c.value)].id);
