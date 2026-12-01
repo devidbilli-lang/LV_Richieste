@@ -265,6 +265,13 @@ table.foglio.tab-ce tr.ce-rinf td.ce-nome{padding-left:8px}
 .tab-ce tr.ce-princ td:not(:last-child){background:#e3d9ff}
 /* Inserimento: spunte a sinistra per scegliere più righe ed eliminarle insieme */
 table.foglio th.c-selr,table.foglio td.c-selr{width:1%;padding:2px 7px!important;text-align:center}
+table.foglio td.c-selr{white-space:nowrap}
+table.foglio td.c-selr .mat-r{padding:1px 3px;margin-left:4px;font-size:14px;color:#666;vertical-align:middle}
+table.foglio td.c-selr .mat-r:hover{color:#111;background:#eee}
+.mm-griglia{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center}
+.mm-voce{display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px;cursor:pointer;white-space:nowrap}
+.mm-voce input{width:auto;margin:0;accent-color:#111}
+.mm-val input,.mm-val select{width:100%}
 table.foglio th.c-selr input,table.foglio td.c-selr input{width:16px;height:16px;margin:0;cursor:pointer;accent-color:#e00000}
 table.foglio tr.sel-riga td{background-image:linear-gradient(rgba(224,0,0,.10),rgba(224,0,0,.10))}
 /* menu con ricerca (Componente, Motivazione): si scrive per cercare */
@@ -1214,7 +1221,7 @@ function cellaFoglio(r, k) {
   }
 }
 function rigaHtml(r, i, cols, extra = '') {
-  return `<tr ${extra} ondblclick="apriRiga(${i})"><td class="c-selr no-print">${puoModificare(r) ? `<input type="checkbox" data-selr="${r.id}" ${selRighe().r.has(r.id) ? 'checked' : ''} title="Seleziona (Maiusc+clic: tutte quelle in mezzo)">` : ''}</td>${cols.map(c => `<td data-k="${c[0]}" class="${c[2] === 'n' ? 'n ' : ''}${classeCella(c[0], r)}"${c[0] === 'note' && r.note ? ` title="${esc(r.note)}"` : ''}>${cellaFoglio(r, c[0])}</td>`).join('')}
+  return `<tr ${extra} ondblclick="apriRiga(${i})"><td class="c-selr no-print">${puoModificare(r) ? `<input type="checkbox" data-selr="${r.id}" ${selRighe().r.has(r.id) ? 'checked' : ''} title="Seleziona (Maiusc+clic: tutte quelle in mezzo)">` : ''}<button type="button" class="icona mat-r" onclick="apriRiga(${i})" title="Apri / modifica la riga">✎</button></td>${cols.map(c => `<td data-k="${c[0]}" class="${c[2] === 'n' ? 'n ' : ''}${classeCella(c[0], r)}"${c[0] === 'note' && r.note ? ` title="${esc(r.note)}"` : ''}>${cellaFoglio(r, c[0])}</td>`).join('')}
     <td style="white-space:nowrap"><button class="icona" title="Apri / modifica" onclick="apriRiga(${i})">✎</button></td></tr>`;
 }
 
@@ -1570,9 +1577,61 @@ function aggiornaSelRighe() {
   if (t) { t.checked = l.length > 0 && l.every(x => x.checked); t.indeterminate = n > 0 && !t.checked; }
   const box = $('#sel-righe'); if (!box) return;
   box.classList.toggle('nascosto', !n);
-  box.innerHTML = n ? `<span class="sub" style="white-space:nowrap">${n} ${n === 1 ? 'riga selezionata' : 'righe selezionate'}</span>${s.r.size && isAdmin() ? `<button class="btn" id="sel-ricalcola" onclick="ricalcolaSelRighe()" title="Rifà minuti ed € delle righe salvate selezionate con i dati attuali del Database (secondi dei reparti, CNS, €): utile dopo aver completato i componenti">↻ Ricalcola minuti</button><button class="btn" id="sel-ricalcola-cns" onclick="ricalcolaCnsRighe()" title="Rifà solo la parte materiale del Totale € (CNS area, TDP ed €) delle righe salvate selezionate, con i dati attuali del Database. I minuti restano quelli registrati.">↻ Ricalcola CNS</button>` : ''}<button class="btn peric" onclick="eliminaSelRighe()">Elimina</button><button class="btn" onclick="pulisciSelRighe()" title="Togli la selezione">✕</button>` : '';
+  box.innerHTML = n ? `<span class="sub" style="white-space:nowrap">${n} ${n === 1 ? 'riga selezionata' : 'righe selezionate'}</span>${s.r.size && isAdmin() ? `<button class="btn" id="sel-ricalcola" onclick="ricalcolaSelRighe()" title="Rifà minuti ed € delle righe salvate selezionate con i dati attuali del Database (secondi dei reparti, CNS, €): utile dopo aver completato i componenti">↻ Ricalcola minuti</button><button class="btn" id="sel-ricalcola-cns" onclick="ricalcolaCnsRighe()" title="Rifà solo la parte materiale del Totale € (CNS area, TDP ed €) delle righe salvate selezionate, con i dati attuali del Database. I minuti restano quelli registrati.">↻ Ricalcola CNS</button>` : ''}<button class="btn" onclick="modificaSelRighe()" title="Cambia una o più colonne di tutte le righe selezionate">✎ Modifica</button><button class="btn peric" onclick="eliminaSelRighe()">Elimina</button><button class="btn" onclick="pulisciSelRighe()" title="Togli la selezione">✕</button>` : '';
 }
 function pulisciSelRighe() { S.selR = { r: new Set(), n: new Set() }; $$('#r-tab input[data-selr], #r-tab input[data-seln]').forEach(cb => { cb.checked = false; }); aggiornaSelRighe(); }
+// Inserimento: modifica a scelta una o più colonne di tutte le righe selezionate (salvate e nuove)
+function campiMassa() {
+  return [
+    ['data', 'Data', `<input type="date" data-mm="data" max="${giorniFa(-7)}">`],
+    ['bollettino', 'Bollettino', '<input data-mm="bollettino">'],
+    ['conceria', 'Conceria', `<select data-mm="conceria">${opzioni(S.ana.concerie, '')}</select>`],
+    ['team_leader', 'Team leader', '<input data-mm="team_leader" list="dl-operatori" placeholder="Cerca…">'],
+    ['pz_ko', 'Pz KO', '<input data-mm="pz_ko" type="number" min="1" step="1">'],
+    ['motivazione', 'Motivazione', '<input data-mm="motivazione" id="mm-mot" data-lista="dl-motivazioni" autocomplete="off" placeholder="Cerca motivazione…">'],
+    ['operatore', 'Operatore', '<input data-mm="operatore" list="dl-operatori" placeholder="Cerca…">'],
+    ['materiale', 'Materiale richiesto', `<select data-mm="materiale">${opzioni(S.ana.materiali, '')}</select>`],
+    ['note', 'Note', '<input data-mm="note">'],
+    ...(isMag() ? [['stato_elab', 'Stato elaborazione', '<select data-mm="stato_elab"><option>Si</option><option>Non Richiedere</option></select>']] : []),
+  ];
+}
+function modificaSelRighe() {
+  const s = selRighe(), n = s.r.size + s.n.size; if (!n) return;
+  modale(`Modifica ${n === 1 ? '1 riga selezionata' : n + ' righe selezionate'}`, `<p class="sub" style="margin:0 0 12px">Spunta le colonne da cambiare e scrivi il nuovo valore: vale per tutte le righe selezionate. Le colonne non spuntate restano come sono (una colonna spuntata e lasciata vuota viene svuotata).</p>
+    <div class="mm-griglia">${campiMassa().map(([k, t, html]) => `<label class="mm-voce"><input type="checkbox" class="mm-on" data-k="${k}"><span>${t}</span></label><div class="mm-val">${html}</div>`).join('')}</div>`,
+    `<button class="btn" onclick="chiudiModale()">Annulla</button><button class="btn prim" id="mm-ok" onclick="applicaModificaSel()">Applica</button>`);
+  $$('#velo [data-mm]').forEach(el => ['input', 'change'].forEach(ev => el.addEventListener(ev, () => { const c = $(`#velo .mm-on[data-k="${el.dataset.mm}"]`); if (c) c.checked = true; })));
+  const m = $('#mm-mot'); if (m) m.addEventListener('input', () => { m.classList.remove('errato'); });
+  setTimeout(() => { const a = document.activeElement; if (a && a.dataset && a.dataset.mm) a.blur(); }, 60); // nessuna colonna spuntata da sola all'apertura
+}
+async function applicaModificaSel() {
+  const s = selRighe(), body = {};
+  $$('#velo .mm-on').forEach(c => { if (c.checked) body[c.dataset.k] = String($(`#velo [data-mm="${c.dataset.k}"]`).value ?? '').trim(); });
+  if (!Object.keys(body).length) return toast('Spunta almeno una colonna da cambiare', 'err');
+  const err = []; // stessi controlli della finestra della riga
+  if ('data' in body && !body.data) err.push('data');
+  if ('pz_ko' in body && !(Number(body.pz_ko) > 0)) err.push('Pz KO');
+  if ('motivazione' in body && !S.mot.has(body.motivazione)) err.push(body.motivazione ? 'motivazione non in elenco' : 'motivazione');
+  if (body.operatore && !S.opSet.has(body.operatore)) err.push('operatore non in elenco');
+  if (body.team_leader && !S.opSet.has(body.team_leader)) err.push('team leader non in elenco');
+  if (err.length) return toast('Controlla: ' + err.join(', '), 'err');
+  const salvate = (S.cache.righe || []).filter(r => s.r.has(r.id)), nuove = S.nuove.filter(x => s.n.has(x));
+  if ('motivazione' in body || 'operatore' in body) { // operatore obbligatorio se il difetto è dell'area del reparto
+    const senza = [...salvate.map(r => ({ ...r, ...body })), ...nuove.map(x => ({ ...x, ...body, scheda: S.nuoveScheda }))].filter(x => !String(x.operatore || '').trim() && opObbligatorio(x.motivazione, x.scheda)).length;
+    if (senza) return toast(`${senza === 1 ? '1 riga ha' : senza + ' righe hanno'} un difetto dell'area del proprio reparto: indica anche l'operatore`, 'err');
+  }
+  const b = $('#mm-ok'); if (b) { b.disabled = true; b.textContent = 'Salvo…'; }
+  nuove.forEach(x => Object.assign(x, body)); if (nuove.length) salvaNuoveLocale();
+  let ok = nuove.length; const errS = [];
+  const ids = salvate.map(r => r.id);
+  for (let i = 0; i < ids.length; i += 5) (await Promise.allSettled(ids.slice(i, i + 5).map(id => api('/api/righe/' + id, { method: 'PUT', body })))).forEach(x => x.status === 'fulfilled' ? ok++ : errS.push(x.reason && x.reason.message));
+  chiudiModale();
+  const w = $('#r-tab .tabwrap'), pos = w ? [w.scrollTop, w.scrollLeft, window.scrollY] : null; // si resta dove si era
+  if (ids.length) await cercaRighe(); else disegnaRighe();
+  const w2 = pos && $('#r-tab .tabwrap'); if (w2) { w2.scrollTop = pos[0]; w2.scrollLeft = pos[1]; window.scrollTo(window.scrollX, pos[2]); }
+  if (ok) toast(`Modificat${ok === 1 ? 'a 1 riga' : 'e ' + ok + ' righe'}`, 'ok');
+  if (errS.length) toast(`${errS.length} ${errS.length === 1 ? 'riga non modificata' : 'righe non modificate'}: ${errS[0] || ''}`, 'err');
+}
 async function eliminaSelRighe() {
   const s = selRighe(), ids = [...s.r], nuove = S.nuove.filter(n => s.n.has(n)), tot = ids.length + nuove.length; if (!tot) return;
   const parti = [ids.length ? `${ids.length} salvat${ids.length === 1 ? 'a' : 'e'}` : '', nuove.length ? `${nuove.length} non salvat${nuove.length === 1 ? 'a' : 'e'}` : ''].filter(Boolean).join(' e ');
@@ -1606,7 +1665,7 @@ async function ricalcolaSelRighe() {
 
 /* --- menu con ricerca (Inserimento: Componente e Motivazione, anche nella finestra della riga): si scrive per cercare,
    frecce + Invio (o clic) per scegliere, Esc per chiudere --- */
-const MR_SEL = 'tr.riga-nuova select[data-f="componente"], tr.riga-nuova input[data-f="motivazione"], #e-comp, #e-mot, #el-art';
+const MR_SEL = 'tr.riga-nuova select[data-f="componente"], tr.riga-nuova input[data-f="motivazione"], #e-comp, #e-mot, #el-art, #mm-mot';
 let MR = null;
 const mrNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 function mrVoci(el) {
