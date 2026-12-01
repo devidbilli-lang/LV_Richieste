@@ -221,6 +221,12 @@ tr.riga-nuova td:hover .replica,tr.riga-nuova td:focus-within .replica{display:b
 .intestazione{display:flex;align-items:center;gap:4px}
 .seg{flex:1 1 0;min-width:12px;height:5px;background:#000}
 .seg.corto{flex:0 0 30px}
+.testata-riga{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:4px 10px;min-height:44px}
+.testata-riga .testata-logo{justify-self:start;display:flex;align-items:center;min-width:0}
+.testata-riga .logo-centro{margin:0}
+.testata-riga .logo-caricato{max-height:46px;max-width:280px}
+.testata-riga .carica-logo{margin:0}
+.testata-riga .testata-data{grid-column:2;padding:0 12px;text-align:center;font-size:32px;line-height:1}
 .testata + #r-tab .tabwrap{border-top-left-radius:0;border-top-right-radius:0}
 .testata-img{height:30px;width:auto;display:block;flex:0 0 auto;transform:translateY(12%)}
 .logo-centro{position:relative;flex:0 0 auto;margin:0 10px;display:block}
@@ -734,14 +740,17 @@ async function caricaLogo() {
   } catch (e) {}
 }
 // intestazione: linea nera da bordo a bordo, DiMar ai lati e il logo caricato al centro; sotto la data
-function intestazioneHtml(id = '', conModifica = true) {
-  const centro = S.logo ? `<span class="logo-centro"><img src="${S.logo}" alt="Logo" class="logo-caricato">${conModifica && isAdmin() ? `<label class="cambia-logo no-print" title="Sostituisci il logo">Cambia logo<input type="file" accept="image/*" onchange="caricaImmagineLogo(this.files[0])"></label>` : ''}</span>`
+function logoHtml(conModifica = true) {
+  return S.logo ? `<span class="logo-centro"><img src="${S.logo}" alt="Logo" class="logo-caricato">${conModifica && isAdmin() ? `<label class="cambia-logo no-print" title="Sostituisci il logo">Cambia logo<input type="file" accept="image/*" onchange="caricaImmagineLogo(this.files[0])"></label>` : ''}</span>`
     : (conModifica && isAdmin() ? `<label class="carica-logo">Carica il logo<small>si carica una volta sola</small><input type="file" accept="image/*" onchange="caricaImmagineLogo(this.files[0])"></label>` : '');
+}
+function intestazioneHtml(id = '', conModifica = true) {
+  const centro = logoHtml(conModifica);
   const dimar = `<img src="${LOGO_DIMAR}" alt="DiMar Group" class="testata-img">`;
   return `<div class="intestazione"${id ? ` id="${id}"` : ''}><span class="seg corto"></span>${dimar}<span class="seg"></span>${centro ? centro + '<span class="seg"></span>' : ''}${dimar}<span class="seg corto"></span></div>`;
 }
 function testataFoglio() {
-  return `<div class="testata" id="testata">${intestazioneHtml()}<div class="testata-data">${dataLunga()}</div></div>`;
+  return `<div class="testata testata-riga" id="testata"><div class="testata-logo">${logoHtml()}</div><div class="testata-data">${dataLunga()}</div></div>`; // logo a sinistra, data al centro
 }
 function aggiornaIntestazioni() {
   if ($('#testata')) $('#testata').outerHTML = testataFoglio();
