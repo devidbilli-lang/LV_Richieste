@@ -341,6 +341,20 @@ body.con-pannello main{padding-bottom:52vh}
 #av-tab td.rep-av .cella-rep.data.flag{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--rc)}
 .pop{position:absolute;z-index:60;background:#fff;border:1px solid var(--bordo);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:12px;width:240px}
 .pop h4{margin:0 0 8px;font-size:13px}
+.av-filtro{border:0;background:transparent;color:#a0a0a0;cursor:pointer;padding:3px;margin-left:4px;border-radius:4px;line-height:0;vertical-align:middle}
+.av-filtro:hover{background:rgba(0,0,0,.08);color:#333}
+.av-filtro.on{background:#111;color:#fff}
+#av-tab tr[hidden]{display:none!important}
+.pop.pop-filtro{width:290px;font-style:normal}
+.pop-filtro .pf-cerca{width:100%;margin-bottom:6px;padding:6px 10px;border:1px solid var(--bordo);border-radius:8px;font-size:13px}
+.pop-filtro .pf-lista{max-height:280px;overflow:auto;border:1px solid var(--bordo);border-radius:8px;padding:4px}
+.pf-voce{display:flex;align-items:center;gap:7px;padding:3px 5px;font-size:13px;cursor:pointer;border-radius:5px;font-weight:400}
+.pf-voce:hover{background:#f3f3f3}
+.pf-voce[hidden]{display:none}
+.pf-voce input{width:auto;margin:0;flex:0 0 auto}
+.pf-voce span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-voce small{color:var(--tenue)}
+.pf-tutti{margin-bottom:2px}
 
 /* modale */
 .velo{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:50;display:flex;align-items:flex-start;justify-content:center;padding:40px 14px;overflow:auto}
@@ -1644,7 +1658,7 @@ const rsNum = t => { const s = String(t ?? '').replace(/ /g, ' ').trim().replac
 function rsInt(s) { return { r0: Math.min(s.r0, s.r1), r1: Math.max(s.r0, s.r1), c0: Math.min(s.c0, s.c1), c1: Math.max(s.c0, s.c1) }; }
 function rsCelle() { // celle scelte in tutte le zone (Ctrl+clic), una volta sola, in ordine
   const righe = [...RS.tb.rows], out = [], vista = new Set();
-  for (const A of [...(RS.extra || []), RS].map(rsInt)) for (let r = A.r0; r <= Math.min(A.r1, righe.length - 1); r++) for (const td of righe[r].cells) if (td.cellIndex >= A.c0 && td.cellIndex <= A.c1 && !vista.has(td)) { vista.add(td); out.push({ r, td }); }
+  for (const A of [...(RS.extra || []), RS].map(rsInt)) for (let r = A.r0; r <= Math.min(A.r1, righe.length - 1); r++) for (const td of (righe[r].hidden ? [] : righe[r].cells)) if (td.cellIndex >= A.c0 && td.cellIndex <= A.c1 && !vista.has(td)) { vista.add(td); out.push({ r, td }); }
   return out.sort((a, b) => a.r - b.r || a.td.cellIndex - b.td.cellIndex);
 }
 function aggiornaSomma() { // Somma · Media · Celle, quando le celle scelte sono almeno 2
@@ -2255,7 +2269,7 @@ function vistaAvanzamento() {
       <span class="sub" id="av-info"></span>
     </div>
     <div id="av-tab"><div class="vuoto">Caricamento…</div></div>`;
-  $$('#av-tipo button').forEach(b => b.addEventListener('click', () => { if ((f.tipo || '') === b.dataset.t) return; f.tipo = b.dataset.t; vistaAvanzamento(); }));
+  $$('#av-tipo button').forEach(b => b.addEventListener('click', () => { if ((f.tipo || '') === b.dataset.t) return; f.tipo = b.dataset.t; f.cf = {}; vistaAvanzamento(); }));
   $$('#av-stato, #av-dal, #av-al').forEach(el => el.addEventListener('change', caricaAvanzamento));
   let tq; $('#av-q').addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(caricaAvanzamento, 400); });
   $('#av-q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(tq); caricaAvanzamento(); } });
@@ -2284,7 +2298,81 @@ function cellaRep(rq, i, k) {
   return `<button class="${cls}" ${isMag() ? `onclick="popRep(event,${i},'${k}')"` : ''} title="${d ? dIt(d) : 'Nessuna data'}${conFlag ? ' · Flag ' + (fl ? 'sì' : 'no') : ''}">${txt}${fl ? ' ✓' : ''}</button>`;
 }
 const numChiusa = q => q.stato === 'Chiusa' ? ' class="av-num-chiusa"' : ''; // richiesta chiusa: N° verde come nelle schede di Inserimento dati
-function disegnaAvanzamento() {
+function disegnaAvanzamento() { disegnaAvanzamentoBase(); filtriColonneAv(); }
+// --- Avanzamento: filtro su ogni colonna come in Excel (si spuntano i valori da vedere) ---
+const ICONA_FILTRO = '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></svg>';
+function avColonne() { // colonne filtrabili: [indice, nome dell'intestazione]
+  const tr = $('#av-tab thead tr'); if (!tr) return [];
+  return [...tr.cells].map((th, c) => [c, (th.innerText || th.textContent).replace(/\s+/g, ' ').trim()]).filter(x => x[1]);
+}
+function avValore(td) { // il valore come si vede nella cella
+  if (!td) return '';
+  const s = td.querySelector('select'); if (s) return s.value ? ((s.options[s.selectedIndex] || {}).text || s.value).trim() : '';
+  const t = td.textContent.replace(/\s+/g, ' ').trim();
+  return t === '—' || t === '+ nota' ? '' : t;
+}
+function avPassa(f, tr, cols, salta) {
+  for (const [c, nome] of cols) {
+    const x = nome !== salta && f.cf[nome]; if (!x) continue;
+    const v = avValore(tr.cells[c]); if (x.in ? !x.in.includes(v) : x.out.includes(v)) return false;
+  }
+  return true;
+}
+const avNum = v => /^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$/.test(v) ? Number(v.replace(/\./g, '').replace(',', '.')) : null;
+const avData = v => { const m = /^(\d{2})\/(\d{2})\/(\d{2}|\d{4})$/.exec(v); return m ? (m[3].length === 2 ? '20' + m[3] : m[3]) + m[2] + m[1] : null; };
+function avOrdina(a, b) { // date in ordine di data, numeri in ordine di numero, vuote in fondo
+  if (a === '' || b === '') return a === b ? 0 : a === '' ? 1 : -1;
+  const da = avData(a), db = avData(b); if (da && db) return da < db ? -1 : da > db ? 1 : 0;
+  const na = avNum(a), nb = avNum(b); if (na !== null && nb !== null) return na - nb;
+  return a.localeCompare(b, 'it', { numeric: true, sensitivity: 'base' });
+}
+function filtriColonneAv() {
+  const f = S.filtri.av, tab = $('#av-tab table'); if (!f || !tab) return;
+  f.cf = f.cf || {};
+  const cols = avColonne(), ths = tab.tHead.rows[0].cells;
+  cols.forEach(([c, nome]) => ths[c].insertAdjacentHTML('beforeend', `<button type="button" class="av-filtro no-print${f.cf[nome] ? ' on' : ''}" title="${f.cf[nome] ? 'Filtro attivo: clicca per cambiarlo' : 'Filtra la colonna'}" onclick="popFiltroAv(event,${c})">${ICONA_FILTRO}</button>`));
+  const att = cols.filter(([, n]) => f.cf[n]).length; if (!att) return;
+  let vis = 0;
+  for (const tr of tab.tBodies[0].rows) { const ok = avPassa(f, tr, cols); tr.hidden = !ok; if (ok) vis++; }
+  const info = $('#av-info');
+  if (info) info.innerHTML = `<b>${fmtN(vis)}</b> di ${esc(info.textContent)} · <a href="#" onclick="S.filtri.av.cf={};disegnaAvanzamento();return false">togli ${att === 1 ? 'il filtro' : 'i ' + att + ' filtri'}</a>`;
+}
+function popFiltroAv(ev, c) {
+  ev.stopPropagation();
+  const p0 = $('#pop'); if (p0 && p0.dataset.col === String(c)) return chiudiPop(); // stesso pulsante: chiude
+  const f = S.filtri.av, tab = $('#av-tab table'), cols = avColonne(), nome = (cols.find(x => x[0] === c) || [])[1]; if (!tab || !nome) return;
+  const conta = new Map(); // valori della colonna tra le righe che passano gli altri filtri
+  for (const tr of tab.tBodies[0].rows) { if (!avPassa(f, tr, cols, nome)) continue; const v = avValore(tr.cells[c]); conta.set(v, (conta.get(v) || 0) + 1); }
+  const x = f.cf[nome], sel = v => !x || (x.in ? x.in.includes(v) : !x.out.includes(v));
+  const voci = [...conta.keys()].sort(avOrdina);
+  chiudiPop();
+  const b = ev.currentTarget.getBoundingClientRect(), p = document.createElement('div');
+  p.className = 'pop pop-filtro no-print'; p.id = 'pop'; p.dataset.col = c;
+  p.style.top = (window.scrollY + b.bottom + 6) + 'px';
+  p.style.left = Math.max(8, Math.min(window.scrollX + b.left - 130, window.scrollX + innerWidth - 300)) + 'px';
+  p.innerHTML = `<h4>Filtro · ${esc(nome)}</h4><input class="pf-cerca" placeholder="Cerca…" autocomplete="off">
+    <label class="pf-voce pf-tutti"><input type="checkbox"><b>Seleziona tutto</b></label>
+    <div class="pf-lista">${voci.map(v => `<label class="pf-voce"><input type="checkbox" value="${esc(v)}" ${sel(v) ? 'checked' : ''}><span>${v === '' ? '<i>(Vuote)</i>' : esc(v)}</span><small>${fmtN(conta.get(v))}</small></label>`).join('') || '<div class="sub" style="padding:6px">Nessun valore</div>'}</div>
+    <div class="riga-flex" style="margin-top:10px;justify-content:space-between;flex-wrap:nowrap"><button class="btn picc" type="button" data-a="togli">Togli filtro</button><button class="btn prim picc" type="button" data-a="ok">OK</button></div>`;
+  document.body.appendChild(p);
+  const q = p.querySelector('.pf-cerca'), tutti = p.querySelector('.pf-tutti input'), visibili = () => [...p.querySelectorAll('.pf-lista .pf-voce')].filter(l => !l.hidden);
+  const aggTutti = () => { const v = visibili(), n = v.filter(l => l.querySelector('input').checked).length; tutti.checked = v.length > 0 && n === v.length; tutti.indeterminate = n > 0 && n < v.length; };
+  q.addEventListener('input', () => { const t = q.value.trim().toLowerCase(); p.querySelectorAll('.pf-lista .pf-voce').forEach(l => { l.hidden = !!t && !l.querySelector('span').textContent.toLowerCase().includes(t); }); aggTutti(); });
+  tutti.addEventListener('change', () => visibili().forEach(l => { l.querySelector('input').checked = tutti.checked; }));
+  p.querySelector('.pf-lista').addEventListener('change', aggTutti);
+  const applica = () => {
+    const cerca = q.value.trim(), scelti = visibili().filter(l => l.querySelector('input').checked).map(l => l.querySelector('input').value);
+    if (!scelti.length) return toast('Spunta almeno un valore', 'err');
+    if (cerca) f.cf[nome] = { in: scelti }; // con la ricerca: solo i valori trovati e spuntati, come in Excel
+    else { const tolti = voci.filter(k => !scelti.includes(k)); if (!tolti.length) delete f.cf[nome]; else f.cf[nome] = scelti.length <= tolti.length ? { in: scelti } : { out: tolti }; } // pochi spuntati: solo quelli; pochi tolti: tutto tranne quelli (le richieste nuove si vedono)
+    chiudiPop(); disegnaAvanzamento();
+  };
+  p.querySelector('[data-a="ok"]').addEventListener('click', applica);
+  p.querySelector('[data-a="togli"]').addEventListener('click', () => { delete f.cf[nome]; chiudiPop(); disegnaAvanzamento(); });
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applica(); } else if (e.key === 'Escape') chiudiPop(); });
+  aggTutti(); q.focus({ preventScroll: true });
+}
+function disegnaAvanzamentoBase() {
   if (!$('#av-tab')) return;
   const L = S.cache.rich, acc = isAcc();
   $('#av-info').textContent = `${fmtN(L.length)} ${acc ? 'richieste accessori' : 'richieste'}${L.length >= 1500 ? ' (prime 1.500)' : ''}`;
@@ -2311,7 +2399,7 @@ function disegnaAvanzamento() {
       <td class="wrap">${isMag() ? `<span style="cursor:pointer" onclick="modificaNote(${i})">${esc(q.note || '') || '<span class="sub">+ nota</span>'}</span>` : esc(q.note || '')}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function chiudiPop() { const p = $('#pop'); if (p) p.remove(); }
-document.addEventListener('mousedown', e => { const p = $('#pop'); if (p && !p.contains(e.target) && !e.target.closest('.cella-rep')) chiudiPop(); });
+document.addEventListener('mousedown', e => { const p = $('#pop'); if (p && !p.contains(e.target) && !e.target.closest('.cella-rep, .av-filtro')) chiudiPop(); });
 function popRep(ev, i, k) {
   chiudiPop();
   const q = S.cache.rich[i], rep = repInfo(k);
