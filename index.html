@@ -4197,6 +4197,20 @@ avvia();
 let adattaRaf = 0;
 // l'altezza va in una variabile CSS: una tabella appena ridisegnata ha già la sua altezza, così la posizione di scorrimento
 // salvata prima del ridisegno si ripristina subito (prima la tabella tornava in cima)
+// contenuti sotto la tabella (es. «Carica altre») più bordi e spazi interni dei riquadri che la contengono; i pulsanti fissi (+ Aggiungi) non contano
+function spazioSotto(w) {
+  let tot = 0, n = w;
+  while (n && n !== document.body) {
+    for (let s = n.nextElementSibling; s; s = s.nextElementSibling) {
+      const cs = getComputedStyle(s); if (cs.position === 'fixed' || cs.position === 'absolute' || cs.display === 'none') continue;
+      const h = s.getBoundingClientRect().height; if (h) tot += h + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+    }
+    const p = n.parentElement; if (!p) break;
+    const pc = getComputedStyle(p); tot += (parseFloat(pc.paddingBottom) || 0) + (parseFloat(pc.borderBottomWidth) || 0);
+    n = p;
+  }
+  return tot;
+}
 function adattaTabelle() {
   adattaRaf = 0;
   const v = document.getElementById('vista'); if (!v) return;
@@ -4204,8 +4218,8 @@ function adattaTabelle() {
   const vis = [...v.querySelectorAll('.tabwrap')].filter(w => w.offsetParent && !w.closest('.no-adatta, details'));
   if (vis.length !== 1 || window.matchMedia('print').matches) { document.body.classList.remove('tab-fissa'); return; }
   const w = vis[0], r = w.getBoundingClientRect(), su = r.top + window.scrollY;
-  const dopo = Math.max(0, document.documentElement.scrollHeight - (r.bottom + window.scrollY)); // quello che c'è sotto la tabella
-  const hh = Math.max(260, Math.floor(window.innerHeight - su - Math.min(dopo, 120) - 8));
+  const dopo = spazioSotto(w); // solo quello che c'è davvero sotto la tabella: niente blocco bianco in fondo alla pagina
+  const hh = Math.max(260, Math.floor(window.innerHeight - su - Math.min(dopo, 200) - 2));
   const ora = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--h-tab')) || 0;
   if (!ora || Math.abs(ora - hh) > 20) document.documentElement.style.setProperty('--h-tab', hh + 'px'); // piccoli cambi: la tabella non si muove
   document.body.classList.add('tab-fissa');
