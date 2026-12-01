@@ -175,6 +175,7 @@ table.foglio td.nota{background:#ffdaa3}
 table.foglio td.acc{background:#e7ff78}
 table.foglio td.sku-nota{color:#ff0000}
 table.foglio td.c-sku{color:#433dff}
+#r-tab .txt-blu{color:#433dff;font-weight:600;white-space:nowrap}
 table.foglio td.solo{background:#baffe7;font-weight:700}
 table.foglio td.c-note{white-space:nowrap}
 table.foglio tbody tr{cursor:default}
@@ -1154,7 +1155,7 @@ function cellaFoglio(r, k) {
     case 'stato_elab': return r.stato_elab === 'Non Richiedere' ? 'Non Richiedere' : r.stato_calc === 'Chiusa' ? 'Chiusa' : r.numero ? esc(r.stato_elab || 'Si') : ''; // vuoto finché non c'è il numero
     case 'componente': { const n = r.rinforzi ? r.rinforzi.split(' | ').length : 0;
       return esc(r.componente ?? '') + (n ? ` <span class="rinf-badge" title="Comprende: ${esc(r.rinforzi.split(' | ').join(', '))}">+${n} rinf.</span>` : ''); }
-    case 'sku': return r.sku ? `<span class="bolla">${esc(r.sku)}</span>` : ''; // effetto bolla
+    case 'sku': return r.sku ? `<span class="txt-blu">${esc(r.sku)}</span>` : ''; // solo testo blu, senza pillola
     case 'data': return dIt(r.data);
     case 'pz_ko': return fmtN(r.pz_ko);
     case 'minuti': return r._nuova ? '<span class="sub">…</span>' : fmt(minTot(r), 2);
