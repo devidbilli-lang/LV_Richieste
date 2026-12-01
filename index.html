@@ -27,29 +27,31 @@ a{color:var(--blu)}
 
 /* header */
 header{position:sticky;top:0;z-index:20;background:#fff;color:var(--testo);border-bottom:1px solid var(--bordo);box-shadow:0 2px 8px rgba(0,0,0,.04)}
-.barra{display:flex;align-items:center;gap:16px;padding:10px 12px}
+.barra{display:flex;align-items:flex-end;gap:10px;padding:4px 8px 0} /* tutto su una riga: linguette a sinistra, nome ed Esci a destra */
+.barra>:not(nav){align-self:center;margin-bottom:2px}
 .marchio-app{display:flex;align-items:center;gap:12px;min-width:0}
 .logo-img{max-height:52px;max-width:330px;display:block}
 .marchio-app small{color:var(--tenue);font-size:12px;font-weight:500;white-space:nowrap}
 .data-oggi{flex:1;text-align:center;font-weight:500;font-size:24px;letter-spacing:.05em;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:1100px){.data-oggi{font-size:17px}}
 .spazio{flex:1}
-.chip{background:var(--grigio-chiaro);border:1px solid var(--bordo);border-radius:999px;padding:4px 10px;font-size:13px;white-space:nowrap}
-.btn-header{background:#fff;border:1px solid var(--bordo);color:var(--testo);border-radius:8px;padding:5px 10px;cursor:pointer}
+@media (max-width:1400px){.barra .marchio-app{display:none}} /* schermi stretti: spazio alle linguette */
+.chip{background:var(--grigio-chiaro);border:1px solid var(--bordo);border-radius:999px;padding:3px 10px;font-size:13px;white-space:nowrap}
+.btn-header{background:#fff;border:1px solid var(--bordo);color:var(--testo);border-radius:8px;padding:3px 10px;cursor:pointer}
 .btn-header:hover{border-color:var(--testo)}
 /* linguette arancioni (come Data Analytics); Database, Profili e Importa grigio scuro */
-nav{display:flex;gap:5px;padding:8px 8px 0;overflow-x:auto;align-items:flex-end}
-nav button{border:1.5px solid;border-bottom:0;border-radius:10px 10px 0 0;padding:7px 16px 7px;cursor:pointer;white-space:nowrap;font-weight:600;color:#1f1f1f;transition:padding .12s,filter .12s}
+nav{display:flex;gap:3px;padding:0;overflow-x:auto;align-items:flex-end;min-width:0;flex:0 1 auto;scrollbar-width:thin}
+nav button{border:1.5px solid;border-bottom:0;border-radius:10px 10px 0 0;padding:6px 11px;cursor:pointer;white-space:nowrap;font-weight:600;color:#1f1f1f;transition:padding .12s,filter .12s}
 nav button:hover{filter:brightness(.95)}
 nav button.t-arancio{background:#fcd5b4;border-color:#fb8a3c}
 nav button.t-grigio{background:#555;border-color:#3a3a3a;color:#fff}
-nav button.att{padding-top:11px;font-weight:700;box-shadow:0 -3px 8px rgba(0,0,0,.1)}
+nav button.att{padding-top:9px;font-weight:700;box-shadow:0 -3px 8px rgba(0,0,0,.1)}
 nav button.t-arancio.att{background:#fb8a3c;color:#fff}
 nav button.t-grigio.att{background:#1f1f1f;border-color:#1f1f1f}
 nav .conta{display:inline-block;min-width:18px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--rosso);color:#fff;font-size:11px;font-weight:700;line-height:18px;text-align:center}
 
-main{max-width:none;margin:0;padding:10px 6px}
-.card{background:var(--carta);border:1px solid var(--bordo);border-radius:var(--r);padding:16px;margin-bottom:14px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+main{max-width:none;margin:0;padding:4px 6px}
+.card{background:var(--carta);border:1px solid var(--bordo);border-radius:var(--r);padding:10px 12px;margin-bottom:8px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
 .card h2{margin:0 0 12px;font-size:16px}
 .card h3{margin:0 0 10px;font-size:14px}
 .sub{color:var(--tenue);font-size:13px}
@@ -206,29 +208,29 @@ tr.riga-nuova .replica,.tab-ce .replica{display:none!important} /* righe nuove e
 tr.riga-nuova td:hover .replica,tr.riga-nuova td:focus-within .replica{display:block}
 @media (hover:none){tr.riga-nuova td:focus-within .replica{display:block;width:26px;height:26px;line-height:22px}}
 .badge-nuova{display:inline-block;background:#111;color:#fff;border-radius:999px;padding:2px 5px;font-size:10px;font-weight:700;letter-spacing:.02em}
-.filtri{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
-.filtro-sel{width:auto;border:3px solid var(--ciano);border-radius:999px;padding:6px 12px;font-size:13px;background:#fff}
+.filtri{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.filtro-sel{width:auto;max-width:190px;border:3px solid var(--ciano);border-radius:999px;padding:5px 10px;font-size:13px;background:#fff}
 .filtro-sel.att{background:#fb8a3c;color:#fff;border-color:#fb8a3c}
-.filtro-cerca input{width:220px;border:3px solid var(--ciano);border-radius:999px;padding:6px 14px 6px 32px;font-size:13px;
+.filtro-cerca input{width:190px;border:3px solid var(--ciano);border-radius:999px;padding:5px 12px 5px 32px;font-size:13px;
   background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%23888' stroke-width='2'%3E%3Ccircle cx='6' cy='6' r='4.5'/%3E%3Cpath d='m9.5 9.5 3.5 3.5'/%3E%3C/svg%3E") no-repeat 12px center}
 .pillole{display:inline-flex;border:3px solid var(--ciano);border-radius:999px;overflow:hidden;background:#fff}
-.pillole button{border:0;background:transparent;padding:6px 12px;font-size:13px;cursor:pointer;color:var(--tenue);font-weight:500}
+.pillole button{border:0;background:transparent;padding:5px 11px;font-size:13px;cursor:pointer;color:var(--tenue);font-weight:500}
 .pillole button+button{border-left:3px solid var(--ciano)}
 .pillole button.att{background:#fb8a3c;color:#fff;font-weight:600}
-.testata{border:1px solid var(--bordo);border-bottom:0;border-radius:var(--r) var(--r) 0 0;padding:16px 0 12px;background:#fff;overflow:hidden}
+.testata{border:1px solid var(--bordo);border-bottom:0;border-radius:var(--r) var(--r) 0 0;padding:5px 0 3px;background:#fff;overflow:hidden}
 .intestazione{display:flex;align-items:center;gap:4px}
 .seg{flex:1 1 0;min-width:12px;height:5px;background:#000}
 .seg.corto{flex:0 0 30px}
 .testata + #r-tab .tabwrap{border-top-left-radius:0;border-top-right-radius:0}
 .testata-img{height:30px;width:auto;display:block;flex:0 0 auto;transform:translateY(12%)}
 .logo-centro{position:relative;flex:0 0 auto;margin:0 10px;display:block}
-.logo-caricato{max-height:64px;max-width:220px;display:block}
+.logo-caricato{max-height:42px;max-width:200px;display:block}
 .cambia-logo{position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);white-space:nowrap;background:#111;color:#fff;font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;cursor:pointer;opacity:0;transition:opacity .15s}
 .logo-centro:hover .cambia-logo,.cambia-logo:focus-within{opacity:1}
 .cambia-logo input{display:none}
 @media (hover:none){.cambia-logo{opacity:.85}}
-.testata-data{text-align:left;font-family:'Amatic SC',cursive;font-style:normal;font-weight:700;font-size:28px;line-height:1.15;letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:8px 18px 0 34px}
-.carica-logo{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:2px dashed #bbb;border-radius:10px;padding:8px 16px;margin:0 8px;cursor:pointer;font-weight:600;font-size:13px;color:#444;background:#fff;flex:0 0 auto}
+.testata-data{text-align:left;font-family:'Amatic SC',cursive;font-style:normal;font-weight:700;font-size:24px;line-height:1.05;letter-spacing:.05em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 18px 0 34px}
+.carica-logo{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:2px dashed #bbb;border-radius:10px;padding:2px 12px;margin:0 8px;cursor:pointer;font-weight:600;font-size:13px;color:#444;background:#fff;flex:0 0 auto}
 .carica-logo:hover{border-color:#111;color:#111}
 .carica-logo small{font-weight:500;color:var(--tenue);font-size:11px}
 .carica-logo input{display:none}
@@ -944,11 +946,12 @@ function avviaNovita() {
 function mostraApp() {
   avviaNovita(); S.versione = undefined; controllaNovita(); // punto di partenza: i dati appena caricati
   const p = S.profilo;
-  $('#app').innerHTML = `<header><div class="barra"><div class="marchio-app"><small>LV_Richieste</small></div>
+  $('#app').innerHTML = `<header><div class="barra">
+    <nav id="nav">${voci().map(([k, t]) => `<button data-v="${k}" class="${['anagrafiche', 'profili', 'import'].includes(k) ? 't-grigio' : 't-arancio'}" onclick="vai('${k}')">${t}<span class="conta nascosto" id="c-${k}"></span></button>`).join('')}</nav>
     <span class="spazio"></span>
+    <div class="marchio-app"><small>LV_Richieste</small></div>
     <div id="presenti" class="presenti"></div>
-    <span class="chip">${esc(p.nome)}</span><button class="btn-header" onclick="esci()">Esci</button></div>
-    <nav id="nav">${voci().map(([k, t]) => `<button data-v="${k}" class="${['anagrafiche', 'profili', 'import'].includes(k) ? 't-grigio' : 't-arancio'}" onclick="vai('${k}')">${t}<span class="conta nascosto" id="c-${k}"></span></button>`).join('')}</nav></header>
+    <span class="chip">${esc(p.nome)}</span><button class="btn-header" onclick="esci()">Esci</button></div></header>
     <main id="vista"></main>`;
   vai(store.get('rlv_vista_' + p.nome) || (p.ruolo === 'magazzino' ? 'elabora' : 'foglio'));
   if (isMag()) aggiornaContaElabora();
@@ -1124,14 +1127,16 @@ async function cercaRighe(altre) {
   aggiornaPiu();
   const offset = altre ? S.cache.righe.length : 0;
   const seq = S.seqRighe = (S.seqRighe || 0) + 1;
-  $('#r-info').textContent = 'Caricamento…';
+  $('#r-info').textContent = altre ? $('#r-info').textContent.replace(/ · carico.*$/, '') + ' · carico le successive…' : 'Caricamento…';
   try {
     const r = await api('/api/righe', { query: { dal: f.dal, al: f.al, stato: f.stato, scheda: f.scheda, q: f.q, numero: f.numero, ord: f.ord, dir: f.dir, limit: 500, offset } });
     if (!$('#r-tab') || seq !== S.seqRighe) return; // vista cambiata o risposta superata da una più recente
     S.cache.righe = altre ? S.cache.righe.concat(r.righe) : r.righe;
     S.cache.righeTot = r.totali;
+    const w = altre && $('#r-tab .tabwrap'), pos = w ? [w.scrollTop, w.scrollLeft, window.scrollY] : null; // altre righe: si resta dove si era
     disegnaRighe();
-  } catch (e) { toast(e.message, 'err'); if ($('#r-info')) $('#r-info').textContent = ''; }
+    const w2 = pos && $('#r-tab .tabwrap'); if (w2) { w2.scrollTop = pos[0]; w2.scrollLeft = pos[1]; window.scrollTo(window.scrollX, pos[2]); }
+  } catch (e) { toast(e.message, 'err'); if ($('#r-info')) $('#r-info').textContent = ''; if (altre) S.tmAltre = setTimeout(osservaAltreRighe, 3000); }
 }
 function cellaFoglio(r, k) {
   switch (k) {
@@ -1852,9 +1857,7 @@ function disegnaRighe() {
   const freccia = k => f.ord === k ? `<span class="freccia">${f.dir === 'asc' ? '▲' : '▼'}</span>` : '<span class="freccia spenta">▲▼</span>';
   $('#r-tab').innerHTML = `<div class="tabwrap tab-alta"><table class="foglio"><thead><tr><th class="c-selr no-print"><input type="checkbox" id="r-tutte" title="Seleziona tutte le righe che puoi eliminare"></th>${cols.map(c => `<th class="ord ${c[2] === 'n' ? 'n ' : ''}${classeTh(c[0])}" onclick="ordina('${c[0]}')" title="${c[0] === 'stato_elab' ? 'Stato Elaborazione · ' : ''}Ordina">${c[0] === 'numero' ? 'Codice<br>Richiesta' : c[0] === 'stato_elab' ? 'Stato<br>Elab.' : c[1]}${freccia(c[0])}</th>`).join('')}<th></th></tr></thead>
     <tbody>${vuota ? `<tr><td colspan="${cols.length + 2}" class="vuoto">${puoAggiungere() ? 'Nessuna riga in questo periodo. Premi <b>+</b> per aggiungerne una.' : 'Nessuna riga. Scegli un reparto per aggiungere righe.'}</td></tr>`
-      : (f.dir === 'asc' ? corpo + segnaposto + spazio : spazio + segnaposto + corpo)}</tbody></table></div>
-    ${righe.length < t.n ? `<div style="text-align:center;margin:12px"><button class="btn" onclick="cercaRighe(true)">Carica altre ${fmtN(Math.min(500, t.n - righe.length))}</button></div>` : ''}
-`;
+      : (f.dir === 'asc' ? corpo + segnaposto + spazio : spazio + segnaposto + corpo)}</tbody></table></div>`;
   document.body.classList.toggle('con-nuove', nuova);
   const bnb = $('#bn-box'); // righe nuove: Annulla/Salva in alto a destra, nella barra dei filtri (niente barra bianca in fondo)
   { const s = selRighe(), ids = new Set(righe.map(r => r.id)); [...s.r].forEach(id => { if (!ids.has(id)) s.r.delete(id); }); [...s.n].forEach(n => { if (!S.nuove.includes(n)) s.n.delete(n); }); } // selezione: solo righe ancora in tabella
@@ -1863,6 +1866,22 @@ function disegnaRighe() {
   if ($('#r-scheda')) $('#r-scheda').disabled = nuova; // le righe nuove appartengono alla scheda scelta
   eventiNuove(); aggiornaBarraNuove(); eventiSelRighe(); aggiornaSelRighe();
   if (S.form && S.form.cont === '#pannello') { anteprima(); adattaTabella(); }
+  osservaAltreRighe();
+}
+// Inserimento: niente pulsante «Carica altre»: quando mancano ~60 righe alla fine della tabella si caricano da sole le successive
+function osservaAltreRighe() {
+  clearTimeout(S.tmAltre); S.carAltre = false;
+  if (!osservaAltreRighe.su) { osservaAltreRighe.su = true; document.addEventListener('scroll', () => { if (!osservaAltreRighe.raf) osservaAltreRighe.raf = requestAnimationFrame(() => { osservaAltreRighe.raf = 0; provaAltreRighe(); }); }, { capture: true, passive: true }); }
+  provaAltreRighe();
+}
+function provaAltreRighe() {
+  const t = S.cache.righeTot, tb = $('#r-tab tbody'), w = $('#r-tab .tabwrap');
+  if (S.vista !== 'foglio' || S.carAltre || !tb || !w || !t || !S.cache.righe || S.cache.righe.length >= t.n) return;
+  const fondo = Math.min(w.getBoundingClientRect().bottom, window.innerHeight), riga = (tb.rows[0] && tb.rows[0].offsetHeight) || 38;
+  if (tb.getBoundingClientRect().bottom - fondo > riga * 60) return; // ancora lontano dalla fine
+  const a = document.activeElement; // sta scrivendo in una cella: aspetta che finisca
+  if (MR || (a && a.closest && a.closest('#r-tab') && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox')) { clearTimeout(S.tmAltre); S.tmAltre = setTimeout(provaAltreRighe, 1500); return; }
+  S.carAltre = true; cercaRighe(true);
 }
 function puoModificare(r) { return isMag() || (r.scheda === S.profilo.nome && !r.numero); }
 function puoAggiungere() { return !!schedaFoglio() && (!S.nuove.length || S.nuoveScheda === schedaFoglio()); }
@@ -4197,7 +4216,7 @@ avvia();
 let adattaRaf = 0;
 // l'altezza va in una variabile CSS: una tabella appena ridisegnata ha già la sua altezza, così la posizione di scorrimento
 // salvata prima del ridisegno si ripristina subito (prima la tabella tornava in cima)
-// contenuti sotto la tabella (es. «Carica altre») più bordi e spazi interni dei riquadri che la contengono; i pulsanti fissi (+ Aggiungi) non contano
+// contenuti sotto la tabella (es. paginazione) più bordi e spazi interni dei riquadri che la contengono; i pulsanti fissi (+ Aggiungi) non contano
 function spazioSotto(w) {
   let tot = 0, n = w;
   while (n && n !== document.body) {
