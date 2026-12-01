@@ -364,6 +364,9 @@ body.con-pannello main{padding-bottom:52vh}
 .pw{position:relative}
 .pw input{padding-right:40px}
 .pw button{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:transparent;cursor:pointer;padding:6px;color:var(--tenue)}
+.pw input{padding-right:46px}
+.pw button.occhio{right:6px;width:32px;height:32px;padding:0;border-radius:8px;background:#3d3d3d;color:#e4e4e4;display:flex;align-items:center;justify-content:center}
+.pw button.occhio:hover{background:#2b2b2b;color:#fff}
 
 .sotto-tab{display:flex;gap:6px;flex-wrap:wrap}
 .db-testa{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:8px}
@@ -666,7 +669,15 @@ function modale(titolo, corpo, piede = '', largo = false) {
 }
 function chiudiModale() { const v = $('#velo'); if (v) v.remove(); if (S.novita) setTimeout(aggiornaDaAltri, 300); }
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('#velo')) chiudiModale(); else if ($('#pannello')) chiudiForm(); chiudiPop(); } });
-function occhio(id) { return `<button type="button" onclick="const i=document.getElementById('${id}');i.type=i.type==='password'?'text':'password';this.textContent=i.type==='password'?'👁':'🙈'" aria-label="Mostra o nascondi">👁</button>`; }
+// occhio della password: mostra / nasconde (barrato quando la password si vede)
+const SVG_OCCHIO = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3.2"/></svg>';
+const SVG_OCCHIO_NO = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3.2"/><path d="M4 4l16 16"/></svg>';
+function occhio(id) { return `<button type="button" class="occhio" onclick="mostraPw(this,'${id}')" aria-label="Mostra la password" title="Mostra la password">${SVG_OCCHIO}</button>`; }
+function mostraPw(b, id) {
+  const i = document.getElementById(id); if (!i) return;
+  const vedi = i.type === 'password'; i.type = vedi ? 'text' : 'password';
+  b.innerHTML = vedi ? SVG_OCCHIO_NO : SVG_OCCHIO; b.title = vedi ? 'Nascondi la password' : 'Mostra la password'; b.setAttribute('aria-label', b.title);
+}
 function badgeStato(s) {
   const c = { 'Da elaborare': 'b-da', 'In corso': 'b-corso', 'Chiusa': 'b-chiusa', 'Non richiedere': 'b-no', 'Senza avanzamento': 'b-senza' }[s] || 'b-no';
   return `<span class="badge ${c}">${esc(s || '')}</span>`;
