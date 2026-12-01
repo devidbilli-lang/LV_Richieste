@@ -317,16 +317,16 @@ body.con-pannello main{padding-bottom:52vh}
 .cella-rep.flag{border-color:var(--verde);background:var(--verde-chiaro);color:var(--verde)}
 .cella-rep.ro{cursor:default}
 /* Avanzamento: ogni reparto ha il suo colore (intestazione, colonna e data di entrata piena) */
-.rep-av-taglio{--rc:#2f80ed;--rcl:#e8f1fe;--rct:#0b4fa8}
-.rep-av-prep{--rc:#27ae60;--rcl:#e6f7ec;--rct:#1b7a43}
-.rep-av-rma{--rc:#f2994a;--rcl:#fff1e4;--rct:#a5560f}
-.rep-av-ting{--rc:#9b51e0;--rcl:#f3eafd;--rct:#6a2bb0}
-.rep-av-assemblaggio{--rc:#e0457b;--rcl:#fde9f0;--rct:#a3214f}
+.rep-av-taglio{--rc:#a9cbef;--rcl:#eef5fd;--rct:#2f5f8f} /* colori pastello, niente verde */
+.rep-av-prep{--rc:#f3dc95;--rcl:#fdf8e8;--rct:#7d6316}
+.rep-av-rma{--rc:#f6c39f;--rcl:#fef2ea;--rct:#8f4f22}
+.rep-av-ting{--rc:#cbbbe9;--rcl:#f6f2fd;--rct:#5b4590}
+.rep-av-assemblaggio{--rc:#f1bccd;--rcl:#fdf1f5;--rct:#8f3858}
 #av-tab th.rep-av{background:var(--rcl)!important;color:var(--rct)!important;font-style:normal;font-weight:700;box-shadow:inset 0 -4px 0 var(--rc)}
 #av-tab th.rep-av::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--rc);margin-right:6px;vertical-align:1px}
 #av-tab td.rep-av{background:color-mix(in srgb,var(--rcl) 55%,#fff)}
 #av-tab td.rep-av .cella-rep{border-color:color-mix(in srgb,var(--rc) 45%,#fff);color:var(--rct);background:#fff}
-#av-tab td.rep-av .cella-rep.data{background:var(--rc);border:1px solid var(--rc);color:#fff;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+#av-tab td.rep-av .cella-rep.data{background:var(--rc);border:1px solid color-mix(in srgb,var(--rc) 80%,#555);color:var(--rct);font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.10)}
 #av-tab td.rep-av .cella-rep.data.flag{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--rc)}
 .pop{position:absolute;z-index:60;background:#fff;border:1px solid var(--bordo);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:12px;width:240px}
 .pop h4{margin:0 0 8px;font-size:13px}
