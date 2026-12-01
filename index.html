@@ -539,6 +539,7 @@ tr.sel td{background:#fff4d6!important}
 .da-chip button{border:0;background:transparent;cursor:pointer;color:#555;padding:0 4px;font-size:12px}
 .da-chip button:hover{color:#000}
 .da-sug{font-size:12px}
+.da-pall{display:inline-block;width:.7em;height:.7em;border-radius:2px;margin-right:.45em;vertical-align:.02em}
 #da-info{white-space:nowrap}
 .da-destra{display:flex;flex-direction:column;gap:10px;min-height:0}
 .da-agg{border:3px solid #ff2bd6;background:#f9ff5c;border-radius:10px;text-align:center;padding:8px 10px;color:#b4009f}
@@ -2813,16 +2814,19 @@ function disegnaAnalytics() {
   // tabella responsabilità
   const eb = v => borse ? fmt(v / borse, 2) + ' €' : '—';
   const nome = x => x.nome || DA_SENZA;
-  $('#da-resp').innerHTML = `<table class="da-tab"><thead><tr><th class="sx">Responsabilità</th><th class="eur">€/Borsa</th><th>Pz KO/Borse Prodotte</th><th>Pz KO</th><th class="eur">Totale Difetti ▾</th></tr></thead>
-    <tbody>${d.responsabilita.map(x => `<tr ${attrDa('resp', [x.nome || ''])} class="${statoDa('resp', [x.nome || ''])}"><td class="sx ${x.nome ? '' : 'tenue'}">${esc(nome(x))}</td><td class="eur">${eb(x.eur)}</td><td>${totPz ? pct(x.pz / totPz) : '—'}</td><td>${fmtN(Math.round(x.pz || 0))}</td><td class="eur">${fmtEur0(x.eur)}</td></tr>`).join('')
-      || '<tr><td colspan="5" class="tenue" style="padding:20px">Nessuna riga in questo anno</td></tr>'}</tbody>
-    <tfoot><tr><td class="sx">Totale</td><td class="eur">${eb(totEur)}</td><td>${totPz ? '100,0%' : '—'}</td><td>${fmtN(Math.round(totPz))}</td><td class="eur">${fmtEur0(totEur)}</td></tr></tfoot></table>`;
-  // torta: Pz KO per responsabilità
-  const voci = d.responsabilita.filter(x => x.pz > 0).map(x => ({ nome: nome(x), k: x.nome || '', v: Number(x.pz) })).sort((a, b) => b.v - a.v);
+  // torta: Pz KO per responsabilità, nello stesso ordine della tabella (Totale Difetti) e con gli stessi colori del pallino in tabella;
+  // le prime 7 voci hanno la loro fetta, le altre vanno in "Altre"
+  const voci = d.responsabilita.filter(x => x.pz > 0).map(x => ({ nome: nome(x), k: x.nome || '', v: Number(x.pz) }));
   const top = voci.slice(0, 7), resto = voci.slice(7), liberi = DA_COLORI.filter((c, i) => !top.some(x => DA_FISSI[i] === x.nome));
   top.forEach(x => { const i = DA_FISSI.indexOf(x.nome); x.col = i >= 0 ? DA_COLORI[i] : liberi.shift(); });
   if (resto.length) top.push({ nome: 'Altre', v: resto.reduce((s, x) => s + x.v, 0), col: '#9a9a9a', det: resto });
   top.forEach(x => { const ks = x.det ? x.det.map(y => y.k) : [x.k]; x.attr = `${attrDa('resp', ks)} class="${statoDa('resp', ks)}"`; });
+  const colResp = new Map(); top.forEach(x => (x.det ? x.det.map(y => y.k) : [x.k]).forEach(k => colResp.set(k, x.col)));
+  const pallino = x => `<span class="da-pall" style="background:${colResp.get(x.nome || '') || 'transparent'}"></span>`;
+  $('#da-resp').innerHTML = `<table class="da-tab"><thead><tr><th class="sx">Responsabilità</th><th class="eur">€/Borsa</th><th>Pz KO/Borse Prodotte</th><th>Pz KO</th><th class="eur">Totale Difetti ▾</th></tr></thead>
+    <tbody>${d.responsabilita.map(x => `<tr ${attrDa('resp', [x.nome || ''])} class="${statoDa('resp', [x.nome || ''])}"><td class="sx ${x.nome ? '' : 'tenue'}">${pallino(x)}${esc(nome(x))}</td><td class="eur">${eb(x.eur)}</td><td>${totPz ? pct(x.pz / totPz) : '—'}</td><td>${fmtN(Math.round(x.pz || 0))}</td><td class="eur">${fmtEur0(x.eur)}</td></tr>`).join('')
+      || '<tr><td colspan="5" class="tenue" style="padding:20px">Nessuna riga in questo anno</td></tr>'}</tbody>
+    <tfoot><tr><td class="sx">Totale</td><td class="eur">${eb(totEur)}</td><td>${totPz ? '100,0%' : '—'}</td><td>${fmtN(Math.round(totPz))}</td><td class="eur">${fmtEur0(totEur)}</td></tr></tfoot></table>`;
   // barre: Pz KO per reparto (foglio)
   S.cache.daGraf = { torta: top, totPz, reparti: d.reparti.filter(x => x.pz > 0).map(x => ({ nome: x.nome, v: Number(x.pz), attr: `${attrDa('rep', [x.nome || ''])} class="${statoDa('rep', [x.nome || ''])}"` })) };
   disegnaGraficiDa();
