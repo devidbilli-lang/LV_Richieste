@@ -1033,7 +1033,6 @@ function vistaFoglio() {
         .map(([k, t]) => `<option value="${k}" ${f.stato === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <span class="sub" id="r-info"></span>
       <div class="spazio" style="flex:1"></div>
-      ${isAdmin() ? `<button class="icona" onclick="ricalcolaCnsRighe()" title="Rifà la parte materiale del Totale € (CNS area, TDP ed €) con i dati attuali del Database. I minuti restano quelli registrati.">↻ Ricalcola CNS</button>` : ''}
       <button class="icona" onclick="esportaRighe()" title="Esporta CSV">⤓ CSV</button>
       <span id="bn-box" style="margin-left:auto;display:flex;align-items:center;gap:10px"></span>
     </div>
@@ -1092,10 +1091,11 @@ function ordina(k) {
   else { f.ord = k; f.dir = 'asc'; }
   cercaRighe();
 }
-async function ricalcolaCnsRighe() { // righe mostrate (con i filtri attivi): solo CNS × €, i minuti restano quelli registrati
-  const ids = (S.cache.righe || []).filter(r => r.id).map(r => r.id);
-  if (!ids.length) return toast('Nessuna riga da ricalcolare', 'err');
-  if (!confirm(`Ricalcolo la parte materiale (CNS area, TDP ed €) del Totale € di ${fmtN(ids.length)} righe mostrate, con i dati attuali del Database.\n\nI minuti restano quelli registrati.`)) return;
+async function ricalcolaCnsRighe() { // righe salvate selezionate (anche tutte, con la spunta in alto): solo CNS × €, i minuti restano quelli registrati
+  if (!isAdmin()) return;
+  const ids = [...selRighe().r];
+  if (!ids.length) return toast('Scegli almeno una riga salvata', 'err');
+  if (!confirm(`Ricalcolo la parte materiale (CNS area, TDP ed €) del Totale € di ${ids.length === 1 ? '1 riga selezionata' : fmtN(ids.length) + ' righe selezionate'}, con i dati attuali del Database.\n\nI minuti restano quelli registrati.`)) return;
   try {
     const r = await api('/api/righe/ricalcola-cns', { method: 'POST', body: { ids } });
     toast(`Ricalcolate ${fmtN(r.cambiate)} righe` + (r.invariate ? ` · ${fmtN(r.invariate)} già a posto` : '') + (r.saltate ? ` · ${fmtN(r.saltate)} saltate (componente non trovato o senza minuti)` : ''), 'ok');
@@ -1477,7 +1477,7 @@ function aggiornaSelRighe() {
   if (t) { t.checked = l.length > 0 && l.every(x => x.checked); t.indeterminate = n > 0 && !t.checked; }
   const box = $('#sel-righe'); if (!box) return;
   box.classList.toggle('nascosto', !n);
-  box.innerHTML = n ? `<span class="sub" style="white-space:nowrap">${n} ${n === 1 ? 'riga selezionata' : 'righe selezionate'}</span>${s.r.size && isAdmin() ? `<button class="btn" id="sel-ricalcola" onclick="ricalcolaSelRighe()" title="Rifà minuti ed € delle righe salvate selezionate con i dati attuali del Database (secondi dei reparti, CNS, €): utile dopo aver completato i componenti">↻ Ricalcola minuti</button>` : ''}<button class="btn peric" onclick="eliminaSelRighe()">Elimina</button><button class="btn" onclick="pulisciSelRighe()" title="Togli la selezione">✕</button>` : '';
+  box.innerHTML = n ? `<span class="sub" style="white-space:nowrap">${n} ${n === 1 ? 'riga selezionata' : 'righe selezionate'}</span>${s.r.size && isAdmin() ? `<button class="btn" id="sel-ricalcola" onclick="ricalcolaSelRighe()" title="Rifà minuti ed € delle righe salvate selezionate con i dati attuali del Database (secondi dei reparti, CNS, €): utile dopo aver completato i componenti">↻ Ricalcola minuti</button><button class="btn" id="sel-ricalcola-cns" onclick="ricalcolaCnsRighe()" title="Rifà solo la parte materiale del Totale € (CNS area, TDP ed €) delle righe salvate selezionate, con i dati attuali del Database. I minuti restano quelli registrati.">↻ Ricalcola CNS</button>` : ''}<button class="btn peric" onclick="eliminaSelRighe()">Elimina</button><button class="btn" onclick="pulisciSelRighe()" title="Togli la selezione">✕</button>` : '';
 }
 function pulisciSelRighe() { S.selR = { r: new Set(), n: new Set() }; $$('#r-tab input[data-selr], #r-tab input[data-seln]').forEach(cb => { cb.checked = false; }); aggiornaSelRighe(); }
 async function eliminaSelRighe() {
