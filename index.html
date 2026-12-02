@@ -165,6 +165,11 @@ th.c-ro{background:#d4d4d4!important}
 tr.evidenzia td{animation:lampo 2.2s ease-out}
 @keyframes lampo{0%,35%{background:#fff3b0}100%{background:inherit}}
 table.foglio td.c-num.chiusa{background:#b4ffb3}
+table.foglio td.c-num.attesa{background:#fefdc9} /* senza numero: giallo finché il magazzino non lo assegna */
+table.foglio td.c-num.no{background:#ffd4f8}
+table.foglio td.c-num .num-nr{display:inline-block;font-size:11px;line-height:1.1;white-space:normal;min-width:62px}
+tr.riga-nuova td.c-num select.sel-nuova{background:#111;color:#fff;font-weight:700;font-size:11px;border:0;border-radius:6px;padding:3px 2px;width:auto;cursor:pointer}
+tr.riga-nuova td.c-num.no select.sel-nuova{background:#ffd4f8;color:#000;font-weight:400;border:1px solid #e0a6d6}
 table.foglio td.c-elab{background:#666;color:#7cff7c;font-weight:700;text-align:center;width:1%;padding:4px 3px;white-space:normal;line-height:1.1;font-size:12px}
 table.foglio td.c-elab.no{background:#ffd4f8;color:#000;font-weight:400}
 table.foglio td.c-elab.attesa{background:#fefdc9;color:#000;font-weight:400} /* senza numero: vuoto, giallo */
@@ -1085,7 +1090,7 @@ async function aggiornaContaElabora() {
    ===================================================================== */
 function opzioni(lista, sel, vuota = '—') { return `<option value="">${vuota}</option>` + lista.map(x => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join(''); }
 function codiceDaArt(v) { return String(v || '').split('—')[0].trim().toUpperCase(); }
-const COL_FOGLIO = [['numero', 'Codice Richiesta'], ['stato_elab', 'Stato Elaborazione'], ['data', 'Data'], ['bollettino', 'Bollettino'], ['conceria', 'Conceria'], ['team_leader', 'Team Leader'],
+const COL_FOGLIO = [['numero', 'Codice Richiesta'], ['data', 'Data'], ['bollettino', 'Bollettino'], ['conceria', 'Conceria'], ['team_leader', 'Team Leader'],
   ['sku', 'SKU'], ['descrizione', 'Descrizione'], ['componente', 'Componente'], ['pz_ko', 'Pz KO'], ['motivazione', 'Motivazione'], ['responsabilita', 'Responsabilità'], ['operatore', 'Operatore'],
   ['materiale', 'Materiale Richiesto'], ['note', 'Note'], ['minuti', 'Minuti', 'n'], ['totale_eur', 'Totale', 'n'], ['stato', 'Stato Richiesta']];
 // stesse formattazioni condizionali del foglio Google
@@ -1111,7 +1116,7 @@ function classeCella(k, r) {
   const c = [];
   switch (k) {
     case 'scheda': c.push('c-scheda'); break;
-    case 'numero': c.push('c-num'); if (r.stato_calc === 'Chiusa') c.push('chiusa'); break;
+    case 'numero': c.push('c-num'); if (nr) c.push('no'); else if (r.stato_calc === 'Chiusa') c.push('chiusa'); else if (!r.numero && r.id) c.push('attesa'); break; // stato elaborazione nel codice: giallo in attesa del N°, verde chiusa, rosa non richiedere
     case 'stato_elab': c.push('c-elab'); if (nr) c.push('no'); else if (r.stato_calc === 'Chiusa') c.push('chiusa'); else if (!r.numero) c.push('attesa'); break; // giallo finché il magazzino non dà il numero, verde quando è chiusa
     case 'descrizione': c.push('c-desc'); break;
     case 'pz_ko': c.push('c-pz'); if (nr) c.push('nr'); else if (acc) c.push('acc'); break;
@@ -1261,7 +1266,7 @@ async function cercaRighe(altre) {
 function cellaFoglio(r, k) {
   switch (k) {
     case 'stato': return r.stato_calc ? badgeStato(r.stato_calc) : '';
-    case 'numero': return r._nuova ? '<span class="badge" style="background:#111;color:#fff">NUOVA</span>' : esc(r.numero ?? '');
+    case 'numero': return r._nuova ? '<span class="badge" style="background:#111;color:#fff">NUOVA</span>' : r.stato_elab === 'Non Richiedere' ? `<span class="num-nr" title="Stato elaborazione: Non richiedere">${r.numero ? esc(r.numero) + '<br>' : ''}Non richiedere</span>` : r.numero ? `<span title="${r.stato_calc === 'Chiusa' ? 'Richiesta chiusa' : 'N° richiesta assegnato'}">${esc(r.numero)}</span>` : '<span title="In attesa del N° richiesta dal magazzino"></span>';
     case 'stato_elab': return r.stato_elab === 'Non Richiedere' ? 'Non Richiedere' : r.stato_calc === 'Chiusa' ? 'Chiusa' : r.numero ? esc(r.stato_elab || 'Si') : ''; // vuoto finché non c'è il numero
     case 'componente': { const n = r.rinforzi ? r.rinforzi.split(' | ').length : 0;
       return esc(r.componente ?? '') + (n ? ` <span class="rinf-badge" title="Comprende: ${esc(r.rinforzi.split(' | ').join(', '))}">+${n} rinf.</span>` : ''); }
@@ -1325,7 +1330,8 @@ function cellaNuova(n, k) {
 function cellaNuovaBase(n, k) {
   const comps = S.compPerPf.get(n.sku) || [];
   switch (k) {
-    case 'numero': return '<span class="badge-nuova">NUOVA</span>';
+    case 'numero': return isMag() ? `<select data-f="stato_elab" class="sel-nuova" title="Stato elaborazione della riga nuova">${[['Si', 'NUOVA'], ['Non Richiedere', 'Non rich.']].map(([v, l]) => `<option value="${v}" ${(n.stato_elab || 'Si') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`
+      : n.stato_elab === 'Non Richiedere' ? '<span class="num-nr">Non richiedere</span>' : '<span class="badge-nuova">NUOVA</span>';
     case 'stato_elab': return isMag() ? `<select data-f="stato_elab" title="Vuoto finché il magazzino non assegna il numero">${[['Si', ''], ['Non Richiedere', 'Non Richiedere']].map(([v, l]) => `<option value="${v}" ${(n.stato_elab || 'Si') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`
       : `<span title="Gestito dal magazzino: vuoto finché non assegna il numero">${n.stato_elab === 'Non Richiedere' ? 'Non Richiedere' : ''}</span>`;
     case 'data': return `<input type="date" data-f="data" value="${esc(n.data)}" max="${giorniFa(-7)}" style="width:118px;padding:6px 3px">`;
