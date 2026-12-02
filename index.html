@@ -1156,6 +1156,7 @@ function vistaFoglio() {
   if (!S.nuoveCaricate || S.nuoveDi !== S.profilo.nome) { const x = caricaNuove(); S.nuove = x.righe; S.nuoveScheda = x.scheda; S.nuoveCaricate = true; S.nuoveDi = S.profilo.nome; }
   const f = S.filtri.righe || (S.filtri.righe = { periodo: '30', dal: giorniFa(30), al: '', stato: '', scheda: '', q: '', numero: '', ord: 'data', dir: 'desc' });
   if (!f.periodo) f.periodo = '30';
+  if (!isMag()) { f.stato = ''; f.stagione = []; } // profili di linea: solo Cerca, Settimana e periodo (nessun filtro nascosto attivo)
   if (isMag() && S.nuove.length) f.scheda = S.nuoveScheda;
   const schede = S.ana.schede.map(s => s.nome);
   $('#vista').innerHTML = `<div class="filtri no-print">
@@ -1163,8 +1164,8 @@ function vistaFoglio() {
       <div class="filtro-cerca"><input id="r-q" value="${esc(f.q)}" placeholder="Cerca…" autocomplete="off"></div>
       <select id="r-sett" class="filtro-sel ${f.sett ? 'att' : ''}" title="Numero settimana">${opzioniSettimane(f.sett)}</select>
       <div class="pillole">${PERIODI.map(([k, t]) => `<button data-p="${k}" class="${!f.sett && f.periodo === k ? 'att' : ''}">${t}</button>`).join('')}</div>
-      <select id="r-stato" class="filtro-sel" title="Stato">${[['', 'Tutti gli stati'], ['aperte', 'Aperte'], ['da_elaborare', 'Da elaborare'], ['in_corso', 'In corso'], ['chiusa', 'Chiuse'], ['non_richiedere', 'Non richiedere']]
-        .map(([k, t]) => `<option value="${k}" ${f.stato === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      ${isMag() ? `<select id="r-stato" class="filtro-sel" title="Stato">${[['', 'Tutti gli stati'], ['aperte', 'Aperte'], ['da_elaborare', 'Da elaborare'], ['in_corso', 'In corso'], ['chiusa', 'Chiuse'], ['non_richiedere', 'Non richiedere']]
+        .map(([k, t]) => `<option value="${k}" ${f.stato === k ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}
       <button type="button" id="r-zero" class="chip-zero nascosto" onclick="vaiZero()" title="Righe con Totale 0 €: clic per andare alla prossima"></button>
       <span class="sub" id="r-info"></span>
       <div class="spazio" style="flex:1"></div>
@@ -1241,7 +1242,7 @@ async function cercaRighe(altre) {
   altre = altre === true;
   const f = S.filtri.righe;
   if (!$('#r-q')) return;
-  f.sett = $('#r-sett') ? $('#r-sett').value : ''; ({ dal: f.dal, al: f.al } = intervalloFiltro(f)); f.numero = ''; f.stato = $('#r-stato').value; f.q = $('#r-q').value.trim();
+  f.sett = $('#r-sett') ? $('#r-sett').value : ''; ({ dal: f.dal, al: f.al } = intervalloFiltro(f)); f.numero = ''; f.stato = $('#r-stato') ? $('#r-stato').value : ''; f.q = $('#r-q').value.trim();
   if ($('#r-scheda')) f.scheda = $('#r-scheda').value;
   aggiornaPiu();
   const offset = altre ? S.cache.righe.length : 0;
