@@ -331,7 +331,7 @@ table.tab-tutti tr.tt-princ td.c-ro:not(.c-manca){background:#d2c4fb!important;c
 .leg-manca{display:inline-block;font-size:12px;padding:2px 9px;border-radius:6px;background:#ffd9d9;box-shadow:inset 0 0 0 1px #f2a3a3}
 .leg-manca.d{background:#fff0d6;box-shadow:inset 0 0 0 1px #f3c98a}
 @keyframes respiro{0%,100%{transform:translateY(-5px)}50%{transform:translateY(-8px)}}
-.pannello{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-top:3px solid #111;box-shadow:0 -16px 40px rgba(0,0,0,.22);max-height:50vh;display:flex;flex-direction:column;animation:sali .22s ease-out}
+.pannello{position:fixed;left:0;right:0;bottom:0;z-index:40;background:#fff;border-top:3px solid #111;box-shadow:0 -16px 40px rgba(0,0,0,.22);max-height:64vh;display:flex;flex-direction:column;animation:sali .22s ease-out}
 @keyframes sali{from{transform:translateY(100%)}to{transform:none}}
 .pannello-testa{display:flex;align-items:center;padding:10px 18px;border-bottom:1px solid var(--bordo)}
 .pannello-testa h3{margin:0;font-size:15px;flex:1}
@@ -436,6 +436,26 @@ body.con-pannello main{padding-bottom:52vh}
 .modale-testa h3{margin:0;font-size:16px;flex:1}
 .modale-corpo{padding:16px 18px}
 .modale-piede{padding:12px 18px;border-top:1px solid var(--bordo);display:flex;gap:8px;justify-content:flex-end}
+/* finestra della riga: sezioni con titolo a sinistra e campi su una griglia a 12 colonne */
+.fr{display:flex;flex-direction:column;gap:6px}
+.fr-sez{display:grid;grid-template-columns:92px 1fr;gap:12px;align-items:start;padding-bottom:6px;border-bottom:1px solid #eee}
+.fr-tit{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#888;padding-top:22px}
+.fr-righe{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:8px 12px}
+.fr-c{display:flex;flex-direction:column;gap:3px;min-width:0}
+.fr-c input,.fr-c select{width:100%;min-width:0}
+.fr-et{font-size:12px;font-weight:600;color:var(--tenue);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fr-et .obbl{margin-left:3px}
+.fr .s2{grid-column:span 2}.fr .s3{grid-column:span 3}.fr .s5{grid-column:span 5}.fr .s6{grid-column:span 6}.fr .s4{grid-column:span 4}.fr .s8{grid-column:span 8}.fr .s10{grid-column:span 10}.fr .s12{grid-column:span 12}
+.fr-ries{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 10px;background:var(--grigio-chiaro);border-radius:10px}
+.fr-chip{display:inline-flex;align-items:baseline;gap:5px;background:#fff;border:1px solid #e3e3e3;border-radius:999px;padding:3px 10px;font-size:12px}
+.fr-chip small{color:var(--tenue)}
+.fr-chip.forte b{font-size:13.5px}
+.fr-chip.eur b{color:#d00000}
+.fr-chip.zero{border-color:#ff4d4d;background:#ffe3e3}
+.fr-mot{margin-left:auto;font-size:12px;color:var(--tenue)}
+.fr-det summary{cursor:pointer;font-size:12px;color:var(--tenue);font-weight:600}
+.fr-det .calc{margin-top:8px}
+@media (max-width:900px){.fr-sez{grid-template-columns:1fr}.fr-tit{padding-top:0}.fr .s2,.fr .s3{grid-column:span 6}.fr .s5,.fr .s8,.fr .s10{grid-column:span 12}}
 .calc{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:12px;background:var(--grigio-chiaro);border-radius:8px;padding:10px}
 .calc div{font-size:12px;color:var(--tenue)}
 .calc b{display:block;color:var(--testo);font-size:13px}
@@ -2182,30 +2202,42 @@ function formRiga(r, pre) {
   S.cache.schedaDup = null;
   S.cache.formScheda = scheda;
   const titolo = nuova ? `Nuova riga · ${esc(scheda)}` : `Riga${r.numero ? ' · N° ' + esc(r.numero) : ''} · ${esc(r.scheda)}`;
-  const corpo = `
-    <div class="griglia">
-      ${!nuova && isMag() ? `<label class="campo">Codice richiesta<input id="e-numero" value="${esc(r.numero || '')}"></label>` : ''}
-      <label class="campo">Data<input type="date" id="e-data" value="${esc(d.data || '')}" max="${giorniFa(-7)}" ${ro}></label>
-      <label class="campo">Bollettino<input id="e-boll" value="${esc(d.bollettino || '')}" ${ro}></label>
-      <label class="campo">Conceria<select id="e-conc" ${dis}>${opzioni(S.ana.concerie, d.conceria)}</select></label>
-      <label class="campo">Team leader<input id="e-tl" data-lista="dl-operatori" autocomplete="off" value="${esc(d.team_leader || '')}" placeholder="Cerca team leader…" ${ro}></label>
-      <label class="campo largo">Codice articolo<span class="obbl">*</span><input id="e-art" list="dl-articoli" value="${esc(pf ? pf + ' — ' + (S.art.get(pf) || '') : '')}" placeholder="Codice PF o descrizione…" autocomplete="off" ${ro}></label>
-      <label class="campo largo">Componente<span class="obbl">*</span><select id="e-comp" ${dis || (pf ? '' : 'disabled')}>${opzioniComponenti(pf, d.componente)}</select></label>
-      <label class="campo">Pz KO<span class="obbl">*</span><input type="number" min="0" step="1" id="e-pz" value="${esc(d.pz_ko ?? '')}" ${ro}></label>
-      <label class="campo largo">Motivazione<span class="obbl">*</span><input id="e-mot" data-lista="dl-motivazioni" autocomplete="off" value="${esc(d.motivazione || '')}" placeholder="Cerca motivazione…" ${ro}><span class="sub" id="e-motinfo" style="font-weight:500">${infoMot(d.motivazione)}</span></label>
-      <label class="campo"><span>Operatore<b class="stella-op" hidden style="color:#e00000"> *</b></span><input id="e-op" data-lista="dl-operatori" autocomplete="off" value="${esc(d.operatore || '')}" placeholder="Cerca operatore…" ${ro}></label>
-      <label class="campo">Materiale richiesto<select id="e-mat" ${dis}>${opzioni(S.ana.materiali, d.materiale)}</select></label>
-      <label class="campo"${isMag() ? '' : ' title="Gestito dal magazzino"'}>Stato elaborazione<select id="e-stato" ${isMag() ? dis : 'disabled'}><option ${d.stato_elab !== 'Non Richiedere' ? 'selected' : ''}>Si</option><option ${d.stato_elab === 'Non Richiedere' ? 'selected' : ''}>Non Richiedere</option></select></label>
-      <label class="campo largo">Note<input id="e-note" value="${esc(d.note || '')}" ${ro}></label>
+  // finestra della riga: sezioni chiare (Articolo · Difetto · Bollettino · Note) e riepilogo dei calcoli in fondo
+  const et = (t, obbl) => `<span class="fr-et">${t}${obbl ? '<b class="obbl">*</b>' : ''}</span>`;
+  const sez = (titolo, campi) => `<div class="fr-sez"><div class="fr-tit">${titolo}</div><div class="fr-righe">${campi}</div></div>`;
+  const statoSel = `<select id="e-stato" ${isMag() ? dis : 'disabled hidden'}><option ${d.stato_elab !== 'Non Richiedere' ? 'selected' : ''}>Si</option><option ${d.stato_elab === 'Non Richiedere' ? 'selected' : ''}>Non Richiedere</option></select>`;
+  const chip = (t, v, cls = '') => `<span class="fr-chip ${cls}"><small>${t}</small><b>${v === '' || v == null ? '—' : v}</b></span>`;
+  const corpo = `<div class="fr">
+    ${sez('Articolo', `
+      <label class="fr-c s6">${et('Codice articolo', 1)}<input id="e-art" list="dl-articoli" value="${esc(pf ? pf + ' — ' + (S.art.get(pf) || '') : '')}" placeholder="Codice PF o descrizione…" autocomplete="off" ${ro}></label>
+      
+      <label class="fr-c s6">${et('Componente', 1)}<select id="e-comp" ${dis || (pf ? '' : 'disabled')}>${opzioniComponenti(pf, d.componente)}</select></label>`)}
+    ${sez('Difetto', `
+      <label class="fr-c s2">${et('Pz KO', 1)}<input type="number" min="0" step="1" id="e-pz" value="${esc(d.pz_ko ?? '')}" ${ro}></label>
+      <label class="fr-c s5">${et('Motivazione', 1)}<input id="e-mot" data-lista="dl-motivazioni" autocomplete="off" value="${esc(d.motivazione || '')}" placeholder="Cerca motivazione…" ${ro}></label>
+      <label class="fr-c s3"><span class="fr-et">Operatore<b class="stella-op obbl" hidden>*</b></span><input id="e-op" data-lista="dl-operatori" autocomplete="off" value="${esc(d.operatore || '')}" placeholder="Cerca operatore…" ${ro}></label>
+      <label class="fr-c s2">${et('Materiale richiesto')}<select id="e-mat" ${dis}>${opzioni(S.ana.materiali, d.materiale)}</select></label>`)}
+    ${sez('Bollettino', `
+      <label class="fr-c s2">${et('Data', 1)}<input type="date" id="e-data" value="${esc(d.data || '')}" max="${giorniFa(-7)}" ${ro}></label>
+      <label class="fr-c s3">${et('Bollettino')}<input id="e-boll" value="${esc(d.bollettino || '')}" ${ro}></label>
+      <label class="fr-c s3">${et('Conceria')}<select id="e-conc" ${dis}>${opzioni(S.ana.concerie, d.conceria)}</select></label>
+      <label class="fr-c s4">${et('Team leader')}<input id="e-tl" data-lista="dl-operatori" autocomplete="off" value="${esc(d.team_leader || '')}" placeholder="Cerca team leader…" ${ro}></label>`)}
+    ${sez('Note', `
+      <label class="fr-c ${isMag() ? (nuova ? 's10' : 's8') : 's12'}">${et('Note')}<input id="e-note" value="${esc(d.note || '')}" placeholder="Annotazioni sulla riga…" ${ro}></label>
+      ${!nuova && isMag() ? `<label class="fr-c s2">${et('Codice richiesta')}<input id="e-numero" value="${esc(r.numero || '')}" placeholder="—"></label>` : ''}
+      ${isMag() ? `<label class="fr-c s2">${et('Stato elaborazione')}${statoSel}</label>` : statoSel}`)}
+    <div class="fr-ries">
+      ${nuova ? '<span class="sub">Minuti ed € si calcolano al salvataggio.</span>' : `${badgeStato(r.stato_calc)}
+        ${chip('Taglio', fmt(r.min_taglio, 2))}${chip('Prep.', fmt(r.min_prep, 2))}${chip('Ting.', fmt(r.min_ting, 2))}${chip('RMA', fmt(r.min_rma, 2))}
+        ${chip('Tot. minuti', fmt(r.totale_minuti, 2), 'forte')}${chip('Totale €', fmt(r.totale_eur, 2) + ' €', 'forte eur' + (Number(r.totale_eur) === 0 && r.totale_eur !== null && isMag() ? ' zero' : ''))}`}
+      <span class="fr-mot" id="e-motinfo">${infoMot(d.motivazione)}</span>
     </div>
-    ${nuova ? '' : `<div class="calc">
-      <div>Stato<b>${badgeStato(r.stato_calc)}</b></div><div>SKU<b>${esc(r.sku || '')}</b></div><div>Descrizione<b>${esc(r.descrizione || '')}</b></div>
-      <div>Codice materiale<b>${esc(r.codice_materiale || '')}</b></div><div>Responsabilità<b>${esc(r.responsabilita || '')}</b></div><div>Macro categoria<b>${esc(r.macro_categoria || '')}</b></div>
-      <div>Min. taglio<b>${fmt(r.min_taglio, 2)}</b></div><div>Min. preparazione<b>${fmt(r.min_prep, 2)}</b></div><div>Min. tingitura<b>${fmt(r.min_ting, 2)}</b></div><div>Min. RMA<b>${fmt(r.min_rma, 2)}</b></div>
-      <div>Totale minuti<b>${fmt(r.totale_minuti, 2)}</b></div><div>N° pz<b>${fmtN(r.n_pz)}</b></div>
-      <div>CNS area<b>${fmtCns(r.cns_area)}</b></div><div>€ materiale<b>${fmt(r.prezzo, 2)}</b></div><div>TDP<b>${fmtN(r.tdp)}</b></div><div>Totale €<b>${fmt(r.totale_eur, 2)}</b></div>
-    </div>
-    <p class="sub" style="margin:10px 0 0">Minuti ed € sono fissati al salvataggio: si ricalcolano solo se cambi componente, pz KO, motivazione o materiale.${r.origine === 'import' ? ' Riga importata dal foglio.' : ''}</p>`}`;
+    ${nuova ? '' : `<details class="fr-det"><summary>Dettagli del calcolo</summary><div class="calc">
+      <div>SKU<b>${esc(r.sku || '')}</b></div><div>Descrizione<b>${esc(r.descrizione || '')}</b></div><div>Codice materiale<b>${esc(r.codice_materiale || '')}</b></div>
+      <div>Responsabilità<b>${esc(r.responsabilita || '')}</b></div><div>Macro categoria<b>${esc(r.macro_categoria || '')}</b></div><div>N° pz<b>${fmtN(r.n_pz)}</b></div>
+      <div>CNS area<b>${fmtCns(r.cns_area)}</b></div><div>€ materiale<b>${fmt(r.prezzo, 2)}</b></div><div>TDP<b>${fmtN(r.tdp)}</b></div>
+    </div><p class="sub" style="margin:8px 0 0">Minuti ed € sono fissati al salvataggio: si ricalcolano solo se cambi componente, pz KO, motivazione o materiale.${r.origine === 'import' ? ' Riga importata dal foglio.' : ''}</p></details>`}
+  </div>`;
   const piede = nuova ? `<button class="btn" onclick="chiudiForm()">Annulla</button><button class="btn" id="e-ok2" onclick="salvaForm(null, true)">Salva e aggiungi un'altra</button><button class="btn prim" id="e-ok" onclick="salvaForm(null)">Salva</button>`
     : mod ? `${puoEliminare(r) ? `<button class="btn peric" onclick="eliminaRiga(${r.id})">Elimina</button>` : '<span class="sub">Riga con N° richiesta: la può eliminare solo il magazzino.</span>'}<div class="spazio" style="flex:1"></div>
       <button class="btn" onclick="chiudiForm()">Annulla</button><button class="btn prim" id="e-ok" onclick="salvaForm(${r.id})">Salva</button>`
