@@ -1293,11 +1293,13 @@ function caricaNuove() {
 function salvaNuoveLocale() { store.set(chiaveNuove(), JSON.stringify({ scheda: S.nuoveScheda, righe: S.nuove })); }
 function compNuova(n) { return (S.compPerPf.get(n.sku) || []).find(c => c.chiave === n.componente); }
 function pseudoRiga(n) { const c = compNuova(n); return { ...n, tm: c ? c.tm : null, stato_calc: n.stato_elab === 'Non Richiedere' ? 'Non richiedere' : 'Da elaborare' }; }
+const REPARTI_ESTERNI = ['4m', 'dsg', 'giovannini']; // fuori dall'operatore obbligatorio (vale solo per i reparti interni)
 // area di un reparto: preparazioni, Tingitura e RMA come in Responsabilità (regola chiusura del profilo); le linee sono Assemblaggio
 function areaReparto(nome) {
   const p = ((S.ana && S.ana.schede) || []).find(x => x.nome === nome) || (S.profilo && S.profilo.nome === nome ? S.profilo : null);
   if (!p) return '';
   const nm = String(p.nome || '').trim();
+  if (REPARTI_ESTERNI.includes(nm.toLowerCase())) return ''; // reparti esterni: operatore mai obbligatorio
   if (/^rma$/i.test(nm)) return 'RMA';
   if (/tingitura/i.test(nm)) return 'Tingitura';
   return ({ preparazione: 'Preparazione', tingitura: 'Tingitura', rma: 'RMA' })[p.chiusura] || 'Assemblaggio';
