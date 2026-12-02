@@ -2209,6 +2209,11 @@ function formRiga(r, pre) {
   const statoSel = `<select id="e-stato" ${isMag() ? dis : 'disabled hidden'}><option ${d.stato_elab !== 'Non Richiedere' ? 'selected' : ''}>Si</option><option ${d.stato_elab === 'Non Richiedere' ? 'selected' : ''}>Non Richiedere</option></select>`;
   const chip = (t, v, cls = '') => `<span class="fr-chip ${cls}"><small>${t}</small><b>${v === '' || v == null ? '—' : v}</b></span>`;
   const corpo = `<div class="fr">
+    ${sez('Data', `
+      <label class="fr-c s2">${et('Data', 1)}<input type="date" id="e-data" value="${esc(d.data || '')}" max="${giorniFa(-7)}" ${ro}></label>
+      <label class="fr-c s3">${et('Bollettino')}<input id="e-boll" value="${esc(d.bollettino || '')}" ${ro}></label>
+      <label class="fr-c s3">${et('Conceria')}<select id="e-conc" ${dis}>${opzioni(S.ana.concerie, d.conceria)}</select></label>
+      <label class="fr-c s4">${et('Team leader')}<input id="e-tl" data-lista="dl-operatori" autocomplete="off" value="${esc(d.team_leader || '')}" placeholder="Cerca team leader…" ${ro}></label>`)}
     ${sez('Articolo', `
       <label class="fr-c s6">${et('Codice articolo', 1)}<input id="e-art" list="dl-articoli" value="${esc(pf ? pf + ' — ' + (S.art.get(pf) || '') : '')}" placeholder="Codice PF o descrizione…" autocomplete="off" ${ro}></label>
       
@@ -2218,11 +2223,6 @@ function formRiga(r, pre) {
       <label class="fr-c s5">${et('Motivazione', 1)}<input id="e-mot" data-lista="dl-motivazioni" autocomplete="off" value="${esc(d.motivazione || '')}" placeholder="Cerca motivazione…" ${ro}></label>
       <label class="fr-c s3"><span class="fr-et">Operatore<b class="stella-op obbl" hidden>*</b></span><input id="e-op" data-lista="dl-operatori" autocomplete="off" value="${esc(d.operatore || '')}" placeholder="Cerca operatore…" ${ro}></label>
       <label class="fr-c s2">${et('Materiale richiesto')}<select id="e-mat" ${dis}>${opzioni(S.ana.materiali, d.materiale)}</select></label>`)}
-    ${sez('Bollettino', `
-      <label class="fr-c s2">${et('Data', 1)}<input type="date" id="e-data" value="${esc(d.data || '')}" max="${giorniFa(-7)}" ${ro}></label>
-      <label class="fr-c s3">${et('Bollettino')}<input id="e-boll" value="${esc(d.bollettino || '')}" ${ro}></label>
-      <label class="fr-c s3">${et('Conceria')}<select id="e-conc" ${dis}>${opzioni(S.ana.concerie, d.conceria)}</select></label>
-      <label class="fr-c s4">${et('Team leader')}<input id="e-tl" data-lista="dl-operatori" autocomplete="off" value="${esc(d.team_leader || '')}" placeholder="Cerca team leader…" ${ro}></label>`)}
     ${sez('Note', `
       <label class="fr-c ${isMag() ? (nuova ? 's10' : 's8') : 's12'}">${et('Note')}<input id="e-note" value="${esc(d.note || '')}" placeholder="Annotazioni sulla riga…" ${ro}></label>
       ${!nuova && isMag() ? `<label class="fr-c s2">${et('Codice richiesta')}<input id="e-numero" value="${esc(r.numero || '')}" placeholder="—"></label>` : ''}
