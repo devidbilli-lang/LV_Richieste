@@ -219,7 +219,7 @@ tr.riga-nuova td{position:relative}
 tr.riga-nuova td.c-auto{background:#e6e6e6!important;color:#555;font-style:normal}
 table.foglio td.c-tot,tr.riga-nuova td.c-auto.c-tot{color:#d00000;font-weight:600}
 table.foglio td.c-tot.tot-zero{background:#ffd2d2!important;color:#b00000;font-weight:800;box-shadow:inset 0 0 0 2px #ff4d4d}
-.chip-zero{border:1.5px solid #e00000;background:#fff0f0;color:#c00000;border-radius:999px;padding:3px 11px;font-weight:700;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.chip-zero{border:1.5px solid #e00000;background:#fff0f0;color:#c00000;border-radius:999px;padding:3px 9px;font-weight:700;font-size:12.5px;cursor:pointer;white-space:nowrap}
 .chip-zero:hover{background:#ffe0e0}
 .chip-zero.lampo{animation:lampoZero .5s 4}
 @keyframes lampoZero{50%{background:#ff4d4d;color:#fff}}
@@ -232,6 +232,13 @@ tr.riga-nuova td:hover .replica,tr.riga-nuova td:focus-within .replica{display:b
 @media (hover:none){tr.riga-nuova td:focus-within .replica{display:block;width:26px;height:26px;line-height:22px}}
 .badge-nuova{display:inline-block;background:#111;color:#fff;border-radius:999px;padding:2px 5px;font-size:10px;font-weight:700;letter-spacing:.02em}
 .filtri{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.sel-anno{padding-left:8px!important;padding-right:4px!important;max-width:84px}
+#r-sett,#rs-sett{max-width:122px}
+#r-scheda{max-width:136px}
+#r-stato{max-width:130px}
+.sel-anno{max-width:74px!important}
+#r-q{width:120px!important}
+#el-art{max-width:360px!important}
 .filtro-sel{width:auto;max-width:190px;border:3px solid var(--ciano);border-radius:999px;padding:5px 10px;font-size:13px;background:#fff}
 .filtro-sel.att{background:#fb8a3c;color:#fff;border-color:#fb8a3c}
 .filtro-cerca input{width:190px;border:3px solid var(--ciano);border-radius:999px;padding:5px 12px 5px 32px;font-size:13px;
@@ -1126,7 +1133,7 @@ const totZero = r => isMag() && !r._nuova && r.totale_eur !== null && r.totale_e
 const maxIdRighe = () => (S.cache.righe || []).reduce((m, r) => Math.max(m, Number(r.id) || 0), 0);
 function controllaZeri() {
   const ch = $('#r-zero'), td = $$('#r-tab td.tot-zero');
-  if (ch) { ch.classList.toggle('nascosto', !td.length); ch.textContent = `⚠ ${fmtN(td.length)} ${td.length === 1 ? 'riga' : 'righe'} con Totale 0`; }
+  if (ch) { ch.classList.toggle('nascosto', !td.length); ch.textContent = `⚠ ${fmtN(td.length)} a Totale 0`; ch.title = `${fmtN(td.length)} ${td.length === 1 ? 'riga' : 'righe'} con Totale 0 €: clic per andare alla prossima`; }
   const zc = S.zeroCheck; if (!zc) return;
   if (Date.now() - zc.t > 20000) { S.zeroCheck = null; return; }
   const nz = (S.cache.righe || []).filter(r => totZero(r) && (Number(r.id) > zc.dopo || zc.ids.includes(r.id)));
@@ -1177,13 +1184,32 @@ function intervalloSettimana(v) {
   const inizio = new Date(anno, 0, 1 - j1.getDay() + 7 * (w - 1), 12), fine = new Date(inizio); fine.setDate(fine.getDate() + 6);
   return { dal: isoLocale(inizio < j1 ? j1 : inizio), al: isoLocale(fine.getFullYear() > anno ? new Date(anno, 11, 31, 12) : fine) };
 }
-function opzioniSettimane(sel) { // dalla settimana in corso indietro di un anno
-  const out = [], quest = Number(oggi().slice(0, 4));
-  let anno = quest, w = settimanaDi(oggi());
-  for (let i = 0; i < 53; i++) {
+// Anno: filtro comune a tutte le sezioni (Inserimento, Da elaborare, Avanzamento, Responsabilità, Data Analytics);
+// ogni sezione legge solo le righe di quell'anno (il server usa l'indice sulla data)
+const annoOggi = () => oggi().slice(0, 4);
+const CHIAVE_ANNO = 'rlv_anno';
+function annoSel() { if (!/^\d{4}$/.test(S.anno || '')) S.anno = /^\d{4}$/.test(store.get(CHIAVE_ANNO) || '') ? store.get(CHIAVE_ANNO) : annoOggi(); return S.anno; }
+function opzioniAnni() {
+  const a = annoSel(), anni = [...new Set([annoOggi(), a, ...((S.ana && S.ana.anni) || [])])].sort().reverse(); // anni con righe + l'anno in corso
+  return anni.map(y => `<option value="${y}" ${y === a ? 'selected' : ''}>${y}</option>`).join('');
+}
+const htmlAnno = () => `<select class="filtro-sel sel-anno" title="Anno: la sezione mostra solo i dati di quest'anno">${opzioniAnni()}</select>`;
+function attivaAnno() { $$('.sel-anno').forEach(el => el.addEventListener('change', e => { e.stopImmediatePropagation(); cambiaAnno(e.target.value); })); }
+function cambiaAnno(a) {
+  S.anno = a; store.set(CHIAVE_ANNO, a);
+  const corrente = a === annoOggi();
+  const r = S.filtri.righe; if (r) { r.sett = ''; r.periodo = corrente ? (r.periodo || '30') : 'tutto'; }
+  const rs = S.filtri.resp; if (rs) { rs.sett = ''; rs.periodo = corrente ? (rs.periodo || '30') : 'tutto'; }
+  const el = S.filtri.elabora; if (el) el.dal = corrente ? giorniFa(45) : a + '-01-01';
+  const av = S.filtri.av; if (av) { av.dal = ''; av.al = ''; av.mese = corrente ? oggi().slice(0, 7) : a + '-12'; }
+  if (S.filtri.da) { S.filtri.da.anno = a; S.filtri.da.sel = {}; }
+  vai(S.vista);
+}
+function opzioniSettimane(sel) { // le settimane dell'anno scelto: dalla settimana in corso (o dall'ultima) alla prima
+  const out = [], anno = Number(annoSel());
+  for (let w = anno === Number(annoOggi()) ? settimanaDi(oggi()) : settimanaDi(anno + '-12-31'); w >= 1; w--) {
     const v = anno + '-' + w, { dal, al } = intervalloSettimana(v);
-    out.push(`<option value="${v}" ${v === sel ? 'selected' : ''}>Sett. ${w}${anno !== quest ? '/' + anno : ''} · ${dal.slice(8)}/${dal.slice(5, 7)}–${al.slice(8)}/${al.slice(5, 7)}</option>`);
-    if (--w < 1) { anno--; w = settimanaDi(anno + '-12-31'); }
+    out.push(`<option value="${v}" ${v === sel ? 'selected' : ''}>Sett. ${w} · ${dal.slice(8)}/${dal.slice(5, 7)}–${al.slice(8)}/${al.slice(5, 7)}</option>`);
   }
   return `<option value="">Settimana</option>` + out.join('');
 }
@@ -1198,6 +1224,7 @@ function vistaFoglio() {
   if (isMag() && S.nuove.length) f.scheda = S.nuoveScheda;
   const schede = S.ana.schede.map(s => s.nome);
   $('#vista').innerHTML = `<div class="filtri no-print">
+      ${htmlAnno()}
       ${isMag() ? `<select id="r-scheda" class="filtro-sel" title="Reparto">${opzioni(schede, f.scheda, 'Tutti i reparti')}</select>` : ''}
       <div class="filtro-cerca"><input id="r-q" value="${esc(f.q)}" placeholder="Cerca…" autocomplete="off"></div>
       <select id="r-sett" class="filtro-sel ${f.sett ? 'att' : ''}" title="Numero settimana">${opzioniSettimane(f.sett)}</select>
@@ -1214,6 +1241,7 @@ function vistaFoglio() {
     <div id="r-tab"></div>
     <button class="fab no-print" id="f-fab" title="Aggiungi riga · trascinalo per spostarlo" aria-label="Aggiungi riga">+ Aggiungi</button>`;
   rendiMobile($('#f-fab'));
+  attivaAnno();
   let t;
   $('#r-q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => cercaRighe(), 350); });
   $('#r-q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(t); cercaRighe(); } });
@@ -1287,7 +1315,7 @@ async function cercaRighe(altre) {
   const seq = S.seqRighe = (S.seqRighe || 0) + 1;
   $('#r-info').textContent = altre ? $('#r-info').textContent.replace(/ · carico.*$/, '') + ' · carico le successive…' : 'Caricamento…';
   try {
-    const r = await api('/api/righe', { query: { dal: f.dal, al: f.al, stato: f.stato, scheda: f.scheda, q: f.q, numero: f.numero, ord: f.ord, dir: f.dir, limit: 500, offset } });
+    const r = await api('/api/righe', { query: { anno: annoSel(), dal: f.dal, al: f.al, stato: f.stato, scheda: f.scheda, q: f.q, numero: f.numero, ord: f.ord, dir: f.dir, limit: 500, offset } });
     if (!$('#r-tab') || seq !== S.seqRighe) return; // vista cambiata o risposta superata da una più recente
     S.cache.righe = altre ? S.cache.righe.concat(r.righe) : r.righe;
     S.cache.righeTot = r.totali;
@@ -2331,7 +2359,7 @@ async function esportaRighe() {
   try {
     let tutte = [], offset = 0, tot = 1;
     while (offset < tot) {
-      const r = await api('/api/righe', { query: { dal: f.dal, al: f.al, stato: f.stato, scheda: f.scheda, q: f.q, numero: f.numero, ord: f.ord, dir: f.dir, limit: 1000, offset } });
+      const r = await api('/api/righe', { query: { anno: annoSel(), dal: f.dal, al: f.al, stato: f.stato, scheda: f.scheda, q: f.q, numero: f.numero, ord: f.ord, dir: f.dir, limit: 1000, offset } });
       tutte = tutte.concat(r.righe); tot = r.totali.n; offset += r.righe.length; if (!r.righe.length) break;
     }
     const cols = [['stato_calc', 'Stato'], ['scheda', 'Scheda'], ['numero', 'N° richiesta'], ['stato_elab', 'Stato elaborazione'], ['data', 'Data'], ['bollettino', 'Bollettino'],
@@ -2355,6 +2383,7 @@ function vistaElabora() {
   const f = S.filtri.elabora || (S.filtri.elabora = { dal: giorniFa(45) });
   if (!f.aperti) f.aperti = new Set();
   $('#vista').innerHTML = `<div class="filtri no-print el-barra">
+      ${htmlAnno()}
       <div class="pillole" id="el-tipo" title="Componenti: N° richiesta normale. Accessori: numerazione «N a»">${[['', 'Componenti'], ['accessori', 'Accessori']].map(([k, t]) => `<button type="button" class="${(f.tipo || '') === k ? 'att' : ''}" data-t="${k}">${t}<span class="el-conta"></span></button>`).join('')}</div>
       <select id="el-art" class="filtro-sel" style="max-width:440px" title="Filtra per articolo: escono le righe di tutti i reparti, divise per reparto (si può digitare per cercare)"><option value="">Tutti gli articoli</option></select>
       <button type="button" class="icona nascosto" id="el-art-x" title="Togli il filtro articolo">✕</button>
@@ -2377,14 +2406,15 @@ function vistaElabora() {
     if (t.classList.contains('el-tutte')) $$('.sel-' + g).forEach(c => { c.checked = t.checked; });
     contaSelEl(g);
   });
+  attivaAnno();
   caricaElabora();
 }
 async function caricaElabora() {
   const f = S.filtri.elabora; f.dal = $('#el-dal').value;
   try {
     const [r, vecchie] = await Promise.all([
-      api('/api/righe', { query: { stato: 'da_elaborare', dal: f.dal, limit: 1500 } }),
-      f.dal ? api('/api/righe', { query: { stato: 'da_elaborare', al: isoLocale(new Date(new Date(f.dal + 'T00:00:00') - 864e5)), limit: 1 } }) : Promise.resolve(null),
+      api('/api/righe', { query: { anno: annoSel(), stato: 'da_elaborare', dal: f.dal, limit: 1500 } }),
+      f.dal ? api('/api/righe', { query: { anno: annoSel(), stato: 'da_elaborare', al: isoLocale(new Date(new Date(f.dal + 'T00:00:00') - 864e5)), limit: 1 } }) : Promise.resolve(null),
     ]);
     if (!$('#el-lista')) return;
     S.cache.elabora = r.righe;
@@ -2570,6 +2600,7 @@ function vistaAvanzamento() {
   const f = S.filtri.av || (S.filtri.av = { tipo: '', stato: 'aperte', q: '', dal: '', al: '' });
   // filtri su una riga sola come in Inserimento dati: il foglio sale in alto
   $('#vista').innerHTML = `<div class="filtri no-print">
+      ${htmlAnno()}
       <div class="pillole" id="av-tipo" title="${f.tipo === 'accessori' ? 'Richieste accessori: numerazione «N a», con data di assemblaggio' : 'Componenti: entrate nei reparti'}">${[['', 'Componenti'], ['accessori', 'Accessori']].map(([k, t]) => `<button type="button" class="${(f.tipo || '') === k ? 'att' : ''}" data-t="${k}">${t}</button>`).join('')}</div>
       <div class="filtro-cerca"><input id="av-q" value="${esc(f.q)}" placeholder="Cerca…" title="N°, articolo, richiedente, note…" autocomplete="off"></div>
       <select id="av-stato" class="filtro-sel" title="Stato">${[['aperte', 'Aperte'], ['chiuse', 'Chiuse'], ['', 'Tutte']].map(([k, t]) => `<option value="${k}" ${f.stato === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
@@ -2582,6 +2613,7 @@ function vistaAvanzamento() {
   let tq; $('#av-q').addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(caricaAvanzamento, 400); });
   $('#av-q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(tq); caricaAvanzamento(); } });
   if (isMag()) fabDb(f.tipo === 'accessori' ? 'Nuova richiesta accessori senza righe' : 'Nuova richiesta senza righe', nuovaRichiestaManuale);
+  attivaAnno();
   caricaAvanzamento();
 }
 async function caricaAvanzamento() {
@@ -2589,7 +2621,7 @@ async function caricaAvanzamento() {
   f.stato = $('#av-stato').value; f.q = $('#av-q').value.trim(); f.dal = $('#av-dal').value; f.al = $('#av-al').value;
   const seq = S.seqAv = (S.seqAv || 0) + 1;
   try {
-    const r = await api('/api/richieste', { query: { tipo: f.tipo || '', stato: f.stato, q: f.q, dal: f.dal, al: f.al, limit: 1500 } });
+    const r = await api('/api/richieste', { query: { anno: annoSel(), tipo: f.tipo || '', stato: f.stato, q: f.q, dal: f.dal, al: f.al, limit: 1500 } });
     S.prossimo = r.prossimo_numero; S.prossimoAcc = r.prossimo_accessori;
     if (!$('#av-tab') || seq !== S.seqAv) return;
     S.cache.rich = r.richieste;
@@ -2835,9 +2867,9 @@ const DA_SENZA = 'Non assegnata';
 const fmtEur0 = v => fmt(v || 0, 0) + ' €';
 const pct = (v, d = 1) => fmt(v * 100, d) + '%';
 function vistaAnalytics() {
-  S.filtri.da = S.filtri.da || { anno: String(new Date().getFullYear()) };
+  S.filtri.da = S.filtri.da || {}; S.filtri.da.anno = annoSel();
   $('#vista').innerHTML = `<div class="filtri no-print">
-      <select id="da-anno" class="filtro-sel" title="Anno"><option>${esc(S.filtri.da.anno)}</option></select>
+      ${htmlAnno()}
       <span class="sub" id="da-info"></span><span id="da-sel" class="da-sel"></span><div class="spazio" style="flex:1"></div>
       <button class="btn" onclick="impostaBorse()" title="Da dove si leggono le borse nette">Borse nette · NEXUS</button>
       <button class="btn" onclick="caricaAnalytics()">Aggiorna</button></div>
@@ -2854,7 +2886,7 @@ function vistaAnalytics() {
         <section class="da-pan"><div class="da-scroll" id="da-mot"></div></section>
         <section class="da-pan"><div class="da-scroll" id="da-descr"></div></section>
       </div></div><div id="da-tip"></div>`;
-  $('#da-anno').addEventListener('change', e => { S.filtri.da.anno = e.target.value; caricaAnalytics(); });
+  attivaAnno();
   const tip = $('#da-tip');
   $('.da-tela').addEventListener('mousemove', e => {
     const t = e.target.closest('[data-tip]');
@@ -2893,8 +2925,6 @@ async function caricaAnalytics(tieni) {
     const d = await api('/api/analytics', { query: { anno: S.filtri.da.anno, f: nSelDa() ? JSON.stringify(sel) : '' } });
     if (!$('#da-resp')) return;
     S.cache.da = d;
-    const anni = [...new Set([d.anno, String(new Date().getFullYear()), ...d.anni])].sort().reverse();
-    $('#da-anno').innerHTML = anni.map(a => `<option ${a === d.anno ? 'selected' : ''}>${a}</option>`).join('');
     disegnaAnalytics();
     if (pos) ['#da-resp', '#da-mot', '#da-descr'].forEach((id, k) => { const x = $(id); if (x) x.scrollTop = pos[k]; });
   } catch (e) { if ($('#da-info')) $('#da-info').textContent = ''; toast(e.message, 'err'); }
@@ -3199,6 +3229,7 @@ function vistaResponsabilita() {
   const f = S.filtri.resp || (S.filtri.resp = { resp: RESPONSABILITA[0], periodo: '30', q: '', senzaOp: false });
   const resp = isAdmin() ? f.resp : respProfilo();
   $('#vista').innerHTML = `<div class="filtri no-print">
+      ${htmlAnno()}
       ${isAdmin() ? `<div class="pillole" id="rs-resp">${[...RESPONSABILITA, 'tutte'].map(x => `<button data-r="${x}" class="${x === resp ? 'att' : ''}">${x === 'tutte' ? 'Tutte' : x}</button>`).join('')}</div>` : ''}
       <div class="filtro-cerca"><input id="rs-q" value="${esc(f.q)}" placeholder="Cerca componente, foglio, operatore…" autocomplete="off"></div>
       <select id="rs-sett" class="filtro-sel ${f.sett ? 'att' : ''}" title="Numero settimana">${opzioniSettimane(f.sett)}</select>
@@ -3219,6 +3250,7 @@ function vistaResponsabilita() {
   $('#rs-sett').addEventListener('change', e => { f.sett = e.target.value; e.target.classList.toggle('att', !!f.sett); $$('#rs-per button').forEach(x => x.classList.toggle('att', !f.sett && x.dataset.p === f.periodo)); caricaResponsabilita(); });
   $$('#rs-op button').forEach(b => b.addEventListener('click', () => { f.senzaOp = b.dataset.o === '1'; $$('#rs-op button').forEach(x => x.classList.toggle('att', x === b)); caricaResponsabilita(); }));
   $$('#rs-resp button').forEach(b => b.addEventListener('click', () => { f.resp = b.dataset.r; $$('#rs-resp button').forEach(x => x.classList.toggle('att', x === b)); $('#rs-h2').innerHTML = titoloResp(f.resp); caricaResponsabilita(); }));
+  attivaAnno();
   caricaResponsabilita();
 }
 function titoloResp(r) { return r === 'tutte' ? 'Pz KO · <span>tutte le responsabilità</span>' : `Pz KO con responsabilità <span>${esc(r)}</span>`; }
@@ -3228,7 +3260,7 @@ async function caricaResponsabilita() {
   if ($('#rs-info')) $('#rs-info').textContent = 'Carico…';
   try {
     const per = intervalloFiltro(f);
-    const r = await api('/api/responsabilita', { query: { resp: f.resp, dal: per.dal, al: per.al, q: f.q, senza_op: f.senzaOp ? 1 : '' } });
+    const r = await api('/api/responsabilita', { query: { anno: annoSel(), resp: f.resp, dal: per.dal, al: per.al, q: f.q, senza_op: f.senzaOp ? 1 : '' } });
     if (seq !== S.seqResp || !$('#rs-kpi')) return;
     const t = r.totali || {};
     $('#rs-info').textContent = r.righe.length >= 1000 ? 'dettaglio limitato alle ultime 1.000 segnalazioni' : '';
