@@ -202,7 +202,14 @@ tr.riga-nuova select:disabled{opacity:.55}
 tr.riga-nuova .errato{border:2px solid var(--rosso)!important;background:#fff0f0!important}
 tr.riga-nuova td{position:relative}
 tr.riga-nuova td.c-auto{background:#e6e6e6!important;color:#555;font-style:normal}
-table.foglio td.c-tot,tr.riga-nuova td.c-auto.c-tot{color:#d00000;font-weight:600} /* Totale € in rosso */ /* righe nuove: celle che si compilano da sole (non a mano) */
+table.foglio td.c-tot,tr.riga-nuova td.c-auto.c-tot{color:#d00000;font-weight:600}
+table.foglio td.c-tot.tot-zero{background:#ffd2d2!important;color:#b00000;font-weight:800;box-shadow:inset 0 0 0 2px #ff4d4d}
+.chip-zero{border:1.5px solid #e00000;background:#fff0f0;color:#c00000;border-radius:999px;padding:3px 11px;font-weight:700;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.chip-zero:hover{background:#ffe0e0}
+.chip-zero.lampo{animation:lampoZero .5s 4}
+@keyframes lampoZero{50%{background:#ff4d4d;color:#fff}}
+table.foglio tr.lampeggia td{animation:lampoRiga 1.4s}
+@keyframes lampoRiga{0%,60%{box-shadow:inset 0 0 0 9999px rgba(255,77,77,.25)}} /* Totale € in rosso */ /* righe nuove: celle che si compilano da sole (non a mano) */
 .replica{position:absolute;top:2px;right:2px;z-index:2;display:none;width:20px;height:20px;border-radius:50%;border:1.5px solid #fb8a3c;background:#fff;color:#e0701f;font-size:12px;font-weight:700;line-height:16px;padding:0;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.2)}
 .replica:hover{background:#fb8a3c;color:#fff}
 tr.riga-nuova .replica,.tab-ce .replica{display:none!important} /* righe nuove e componenti: ora si copia con Ctrl+C/V e il quadratino blu */
@@ -1078,6 +1085,23 @@ const COL_FOGLIO = [['numero', 'Codice Richiesta'], ['stato_elab', 'Stato Elabor
   ['sku', 'SKU'], ['descrizione', 'Descrizione'], ['componente', 'Componente'], ['pz_ko', 'Pz KO'], ['motivazione', 'Motivazione'], ['responsabilita', 'Responsabilità'], ['operatore', 'Operatore'],
   ['materiale', 'Materiale Richiesto'], ['note', 'Note'], ['minuti', 'Minuti', 'n'], ['totale_eur', 'Totale', 'n'], ['stato', 'Stato Richiesta']];
 // stesse formattazioni condizionali del foglio Google
+// Totale 0 €: la cella si accende in rosso, in alto compare il conteggio e dopo un salvataggio arriva l'avviso
+const totZero = r => !r._nuova && r.totale_eur !== null && r.totale_eur !== undefined && r.totale_eur !== '' && Number(r.totale_eur) === 0;
+const maxIdRighe = () => (S.cache.righe || []).reduce((m, r) => Math.max(m, Number(r.id) || 0), 0);
+function controllaZeri() {
+  const ch = $('#r-zero'), td = $$('#r-tab td.tot-zero');
+  if (ch) { ch.classList.toggle('nascosto', !td.length); ch.textContent = `⚠ ${fmtN(td.length)} ${td.length === 1 ? 'riga' : 'righe'} con Totale 0`; }
+  const zc = S.zeroCheck; if (!zc) return;
+  if (Date.now() - zc.t > 20000) { S.zeroCheck = null; return; }
+  const nz = (S.cache.righe || []).filter(r => totZero(r) && (Number(r.id) > zc.dopo || zc.ids.includes(r.id)));
+  if (nz.length) { S.zeroCheck = null; toast(`⚠ Attenzione: ${nz.length === 1 ? '1 riga salvata' : nz.length + ' righe salvate'} con Totale 0 €. Mancano minuti o prezzi in anagrafica: completa l'anagrafica e ricalcola.`, 'err'); if (ch) { ch.classList.add('lampo'); setTimeout(() => ch.classList.remove('lampo'), 2500); } }
+}
+function vaiZero() { // porta alla prossima riga con Totale 0 e la fa lampeggiare
+  const td = $$('#r-tab td.tot-zero'); if (!td.length) return;
+  S.zeroIdx = ((S.zeroIdx ?? -1) + 1) % td.length;
+  const c = td[S.zeroIdx], tr = c.parentElement; c.scrollIntoView({ block: 'center', inline: 'nearest' });
+  tr.classList.remove('lampeggia'); void tr.offsetWidth; tr.classList.add('lampeggia');
+}
 function classeCella(k, r) {
   const nr = r.stato_elab === 'Non Richiedere', nota = !!String(r.note || '').trim(), acc = r.tm === 'Accessorio';
   const c = [];
@@ -1097,7 +1121,7 @@ function classeCella(k, r) {
     case 'materiale': if (/^SOLO/i.test(r.materiale || '')) c.push('solo'); break;
   }
   if (AUTO_NUOVA[k] || k === 'stagione') c.push('c-auto-s'); // automatiche (descrizione e collezione comprese): grigie // colonne che si compilano da sole: grigie anche nelle righe salvate
-  if (k === 'totale_eur') c.push('c-tot');
+  if (k === 'totale_eur') { c.push('c-tot'); if (r && totZero(r)) c.push('tot-zero'); } // Totale 0: cella accesa
   return c.join(' ');
 }
 const classeTh = k => k === 'descrizione' || k === 'sku' || k === 'stagione' ? 'h-desc' : k === 'pz_ko' ? 'h-pz' : k === 'numero' || k === 'stato_elab' ? 'h-num' : '';
@@ -1137,6 +1161,7 @@ function vistaFoglio() {
       <div class="pillole">${PERIODI.map(([k, t]) => `<button data-p="${k}" class="${!f.sett && f.periodo === k ? 'att' : ''}">${t}</button>`).join('')}</div>
       <select id="r-stato" class="filtro-sel" title="Stato">${[['', 'Tutti gli stati'], ['aperte', 'Aperte'], ['da_elaborare', 'Da elaborare'], ['in_corso', 'In corso'], ['chiusa', 'Chiuse'], ['non_richiedere', 'Non richiedere']]
         .map(([k, t]) => `<option value="${k}" ${f.stato === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <button type="button" id="r-zero" class="chip-zero nascosto" onclick="vaiZero()" title="Righe con Totale 0 €: clic per andare alla prossima"></button>
       <span class="sub" id="r-info"></span>
       <div class="spazio" style="flex:1"></div>
       <button class="icona" onclick="esportaRighe()" title="Esporta CSV">⤓ CSV</button>
@@ -1239,7 +1264,7 @@ function cellaFoglio(r, k) {
     case 'data': return dIt(r.data);
     case 'pz_ko': return fmtN(r.pz_ko);
     case 'minuti': return r._nuova ? '<span class="sub">…</span>' : fmt(minTot(r), 2);
-    case 'totale_eur': return r._nuova ? '<span class="sub">…</span>' : r.totale_eur === null || r.totale_eur === undefined || r.totale_eur === '' ? '' : fmt(r.totale_eur, 2) + ' €'; // € accanto al valore
+    case 'totale_eur': return r._nuova ? '<span class="sub">…</span>' : r.totale_eur === null || r.totale_eur === undefined || r.totale_eur === '' ? '' : totZero(r) ? `<span title="Totale 0 €: mancano minuti o prezzi in anagrafica per questo componente. Completa l'anagrafica e ricalcola la riga.">⚠ ${fmt(0, 2)} €</span>` : fmt(r.totale_eur, 2) + ' €'; // € accanto al valore
     default: return esc(r[k] ?? '');
   }
 }
@@ -1647,6 +1672,7 @@ async function applicaModificaSel() {
   nuove.forEach(x => Object.assign(x, body)); if (nuove.length) salvaNuoveLocale();
   let ok = nuove.length; const errS = [];
   const ids = salvate.map(r => r.id);
+  if (ids.length) S.zeroCheck = { dopo: Infinity, ids: ids.slice(), t: Date.now() };
   for (let i = 0; i < ids.length; i += 5) (await Promise.allSettled(ids.slice(i, i + 5).map(id => api('/api/righe/' + id, { method: 'PUT', body })))).forEach(x => x.status === 'fulfilled' ? ok++ : errS.push(x.reason && x.reason.message));
   chiudiModale();
   const w = $('#r-tab .tabwrap'), pos = w ? [w.scrollTop, w.scrollLeft, window.scrollY] : null; // si resta dove si era
@@ -1991,6 +2017,7 @@ async function salvaNuove() {
   const b = $('#bn-salva'); b.disabled = true;
   let salvate = 0;
   try {
+    S.zeroCheck = { dopo: maxIdRighe(), ids: [], t: Date.now() }; // dopo il salvataggio: avviso se qualche riga ha Totale 0
     for (let i = 0; i < righe.length; i += 80) salvate += (await api('/api/righe', { method: 'POST', body: { scheda: S.nuoveScheda, righe: righe.slice(i, i + 80) } })).salvate;
     const u = S.nuove[S.nuove.length - 1];
     S.ultimi = { data: u.data, bollettino: u.bollettino, conceria: u.conceria, team_leader: u.team_leader, sku: u.sku, stato_elab: u.stato_elab };
@@ -2006,6 +2033,7 @@ function disegnaRighe() {
   const righe = S.cache.righe, t = S.cache.righeTot, f = S.filtri.righe;
   const cols = colonneFoglio();
   $('#r-info').textContent = t.n ? `${fmtN(t.n)} righe · ${fmtN(t.pz)} pz` : '';
+  setTimeout(controllaZeri, 0);
   const nuova = S.nuove.length > 0;
   const segnaposto = S.nuove.map((n, j) => rigaNuovaHtml(n, j, cols)).join('');
   const spazio = nuova ? `<tr class="spazio-3d"><td colspan="${cols.length + 2}"></td></tr>` : '';
@@ -2197,9 +2225,11 @@ async function salvaForm(id, altra) {
     if (id) {
       if ($('#e-numero')) b.numero = $('#e-numero').value.trim();
       const r = await api('/api/righe/' + id, { method: 'PUT', body: b });
+      S.zeroCheck = { dopo: Infinity, ids: [id], t: Date.now() };
       chiudiForm(); toast(r.ricalcolata ? 'Riga salvata e ricalcolata' : 'Riga salvata', 'ok');
     } else {
       b.pz_ko = Number(b.pz_ko);
+      S.zeroCheck = { dopo: maxIdRighe(), ids: [], t: Date.now() };
       await api('/api/righe', { method: 'POST', body: { scheda: S.cache.formScheda, righe: [b] } });
       S.ultimi = { data: b.data, bollettino: b.bollettino, conceria: b.conceria, team_leader: b.team_leader, sku: b.componente.split('-')[0], stato_elab: b.stato_elab };
       toast('Riga aggiunta', 'ok');
