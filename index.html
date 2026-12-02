@@ -1105,6 +1105,12 @@ function controllaZeri() {
   const nz = (S.cache.righe || []).filter(r => totZero(r) && (Number(r.id) > zc.dopo || zc.ids.includes(r.id)));
   if (nz.length) { S.zeroCheck = null; toast(`⚠ Attenzione: ${nz.length === 1 ? '1 riga salvata' : nz.length + ' righe salvate'} con Totale 0 €. Mancano minuti o prezzi in anagrafica: completa l'anagrafica e ricalcola.`, 'err'); if (ch) { ch.classList.add('lampo'); setTimeout(() => ch.classList.remove('lampo'), 2500); } }
 }
+function vaiARiga(id) { // porta in vista la riga (es. appena modificata) e la fa lampeggiare
+  const tr = $(`#r-tab tr[data-rid="${id}"]`), w = $('#r-tab .tabwrap'); if (!tr || !w) return;
+  const rw = w.getBoundingClientRect(), rt = tr.getBoundingClientRect(), th = (w.querySelector('thead') || {}).offsetHeight || 0;
+  if (rt.top < rw.top + th || rt.bottom > rw.bottom) w.scrollTop += rt.top - rw.top - th - (w.clientHeight - th) / 3;
+  tr.classList.remove('lampeggia'); void tr.offsetWidth; tr.classList.add('lampeggia');
+}
 function vaiZero() { // porta alla prossima riga con Totale 0 e la fa lampeggiare
   const td = $$('#r-tab td.tot-zero'); if (!td.length) return;
   S.zeroIdx = ((S.zeroIdx ?? -1) + 1) % td.length;
@@ -1259,7 +1265,9 @@ async function cercaRighe(altre) {
     S.cache.righe = altre ? S.cache.righe.concat(r.righe) : r.righe;
     S.cache.righeTot = r.totali;
     const w = altre && $('#r-tab .tabwrap'), pos = w ? [w.scrollTop, w.scrollLeft, window.scrollY] : null; // altre righe: si resta dove si era
+    S.scrollDaZero = !altre && !S.tornaRiga; // nuova ricerca: dall'inizio; dopo il salvataggio di una riga: si torna su quella
     disegnaRighe();
+    if (S.tornaRiga) { const id = S.tornaRiga; S.tornaRiga = null; requestAnimationFrame(() => vaiARiga(id)); }
     const w2 = pos && $('#r-tab .tabwrap'); if (w2) { w2.scrollTop = pos[0]; w2.scrollLeft = pos[1]; window.scrollTo(window.scrollX, pos[2]); }
   } catch (e) { toast(e.message, 'err'); if ($('#r-info')) $('#r-info').textContent = ''; if (altre) S.tmAltre = setTimeout(osservaAltreRighe, 3000); }
 }
@@ -1279,7 +1287,7 @@ function cellaFoglio(r, k) {
   }
 }
 function rigaHtml(r, i, cols, extra = '') {
-  return `<tr ${extra} ondblclick="apriRiga(${i})"><td class="c-selr no-print">${puoModificare(r) ? `<input type="checkbox" data-selr="${r.id}" ${selRighe().r.has(r.id) ? 'checked' : ''} title="Seleziona (Maiusc+clic: tutte quelle in mezzo)">` : ''}<button type="button" class="icona mat-r" onclick="apriRiga(${i})" title="Apri / modifica la riga">✎</button></td>${cols.map(c => `<td data-k="${c[0]}" class="${c[2] === 'n' ? 'n ' : ''}${classeCella(c[0], r)}"${c[0] === 'note' && r.note ? ` title="${esc(r.note)}"` : ''}>${cellaFoglio(r, c[0])}</td>`).join('')}
+  return `<tr ${extra} data-rid="${r.id}" ondblclick="apriRiga(${i})"><td class="c-selr no-print">${puoModificare(r) ? `<input type="checkbox" data-selr="${r.id}" ${selRighe().r.has(r.id) ? 'checked' : ''} title="Seleziona (Maiusc+clic: tutte quelle in mezzo)">` : ''}<button type="button" class="icona mat-r" onclick="apriRiga(${i})" title="Apri / modifica la riga">✎</button></td>${cols.map(c => `<td data-k="${c[0]}" class="${c[2] === 'n' ? 'n ' : ''}${classeCella(c[0], r)}"${c[0] === 'note' && r.note ? ` title="${esc(r.note)}"` : ''}>${cellaFoglio(r, c[0])}</td>`).join('')}
     <td style="white-space:nowrap"><button class="icona" title="Apri / modifica" onclick="apriRiga(${i})">✎</button></td></tr>`;
 }
 
@@ -2057,10 +2065,12 @@ function disegnaRighe() {
   const corpo = righe.map((r, i) => rigaHtml(r, i, cols, S.form && S.form.cont === '#pannello' && S.form.id === r.id ? 'id="riga-edit" class="riga-3d"' : '')).join('');
   const vuota = !righe.length && !nuova;
   const freccia = k => f.ord === k ? `<span class="freccia">${f.dir === 'asc' ? '▲' : '▼'}</span>` : '<span class="freccia spenta">▲▼</span>';
+  const wv = $('#r-tab .tabwrap'), pv = wv && !S.scrollDaZero ? [wv.scrollTop, wv.scrollLeft] : null; S.scrollDaZero = false; // ridisegno: si resta dove si era
   $('#r-tab').innerHTML = `<div class="tabwrap tab-alta"><table class="foglio"><thead><tr><th class="c-selr no-print"><input type="checkbox" id="r-tutte" title="Seleziona tutte le righe che puoi modificare"></th>${cols.map(c => `<th class="ord ${c[2] === 'n' ? 'n ' : ''}${classeTh(c[0])}" onclick="ordina('${c[0]}')" title="${c[0] === 'stato_elab' ? 'Stato Elaborazione · ' : ''}Ordina">${c[0] === 'numero' ? 'Codice<br>Richiesta' : c[0] === 'stato_elab' ? 'Stato<br>Elab.' : c[1]}${freccia(c[0])}</th>`).join('')}<th></th></tr></thead>
     <tbody>${vuota ? `<tr><td colspan="${cols.length + 2}" class="vuoto">${puoAggiungere() ? 'Nessuna riga in questo periodo. Premi <b>+</b> per aggiungerne una.' : 'Nessuna riga. Scegli un reparto per aggiungere righe.'}</td></tr>`
       : (f.dir === 'asc' ? corpo + segnaposto + spazio : spazio + segnaposto + corpo)}</tbody></table></div>`;
   document.body.classList.toggle('con-nuove', nuova);
+  if (pv) { const w = $('#r-tab .tabwrap'); if (w) { w.scrollTop = pv[0]; w.scrollLeft = pv[1]; } }
   const bnb = $('#bn-box'); // righe nuove: Annulla/Salva in alto a destra, nella barra dei filtri (niente barra bianca in fondo)
   { const s = selRighe(), ids = new Set(righe.map(r => r.id)); [...s.r].forEach(id => { if (!ids.has(id)) s.r.delete(id); }); [...s.n].forEach(n => { if (!S.nuove.includes(n)) s.n.delete(n); }); } // selezione: solo righe ancora in tabella
   if (bnb) bnb.innerHTML = '<span id="sel-righe" class="riga-flex no-print nascosto" style="gap:8px;flex-wrap:nowrap;margin-right:10px"></span>' + (nuova ? `<span class="riga-flex no-print" id="barra-nuove" style="gap:8px;flex-wrap:nowrap"><span id="bn-testo" class="sub" style="white-space:nowrap"></span>
@@ -2244,6 +2254,7 @@ async function salvaForm(id, altra) {
       if ($('#e-numero')) b.numero = $('#e-numero').value.trim();
       const r = await api('/api/righe/' + id, { method: 'PUT', body: b });
       S.zeroCheck = { dopo: Infinity, ids: [id], t: Date.now() };
+      S.tornaRiga = id; // al ricaricamento si riparte dalla riga modificata
       chiudiForm(); toast(r.ricalcolata ? 'Riga salvata e ricalcolata' : 'Riga salvata', 'ok');
     } else {
       b.pz_ko = Number(b.pz_ko);
