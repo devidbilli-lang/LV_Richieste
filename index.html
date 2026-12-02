@@ -1339,14 +1339,14 @@ function cellaNuovaBase(n, k) {
     case 'data': return `<input type="date" data-f="data" value="${esc(n.data)}" max="${giorniFa(-7)}" style="width:118px;padding:6px 3px">`;
     case 'bollettino': return `<input data-f="bollettino" value="${esc(n.bollettino)}" style="min-width:60px">`;
     case 'conceria': return `<select data-f="conceria" style="min-width:80px">${opzioni(S.ana.concerie, n.conceria)}</select>`;
-    case 'team_leader': return `<input data-f="team_leader" list="dl-operatori" value="${esc(n.team_leader)}" style="min-width:110px">`;
+    case 'team_leader': return `<input data-f="team_leader" data-lista="dl-operatori" autocomplete="off" placeholder="Cerca…" value="${esc(n.team_leader)}" style="min-width:110px">`;
     case 'componente': return `<select data-f="componente" style="min-width:180px" ${comps.length ? '' : 'disabled'}>${opzioniComponenti(comps.length ? n.sku : '', n.componente)}</select>`;
     case 'sku': return `<input data-f="sku" list="dl-articoli" value="${esc(n.sku)}" placeholder="Articolo" autocomplete="off" style="min-width:160px">`;
     case 'descrizione': return esc(S.art.get(n.sku) || '');
     case 'pz_ko': return `<input data-f="pz_ko" type="number" min="1" step="1" inputmode="numeric" value="${esc(n.pz_ko)}" style="width:56px;text-align:center">`;
     case 'motivazione': return `<input data-f="motivazione" data-lista="dl-motivazioni" autocomplete="off" value="${esc(n.motivazione)}" placeholder="Motivazione" style="min-width:150px">`;
     case 'responsabilita': { const m = S.mot.get(String(n.motivazione || '').trim()); return esc(m ? m.resp || '' : ''); }
-    case 'operatore': return `<input data-f="operatore" list="dl-operatori" value="${esc(n.operatore)}" style="min-width:110px">`;
+    case 'operatore': return `<input data-f="operatore" data-lista="dl-operatori" autocomplete="off" placeholder="Cerca…" value="${esc(n.operatore)}" style="min-width:110px">`;
     case 'materiale': return `<select data-f="materiale" style="min-width:90px">${opzioni(S.ana.materiali, n.materiale)}</select>`;
     case 'note': return `<input data-f="note" value="${esc(n.note)}" style="min-width:100px">`;
     case 'minuti': case 'totale_eur': return '<span class="sub">…</span>';
@@ -1647,10 +1647,10 @@ function campiMassa() {
     ['data', 'Data', `<input type="date" data-mm="data" max="${giorniFa(-7)}">`],
     ['bollettino', 'Bollettino', '<input data-mm="bollettino">'],
     ['conceria', 'Conceria', `<select data-mm="conceria">${opzioni(S.ana.concerie, '')}</select>`],
-    ['team_leader', 'Team leader', '<input data-mm="team_leader" list="dl-operatori" placeholder="Cerca…">'],
+    ['team_leader', 'Team leader', '<input data-mm="team_leader" data-lista="dl-operatori" autocomplete="off" placeholder="Cerca team leader…">'],
     ['pz_ko', 'Pz KO', '<input data-mm="pz_ko" type="number" min="1" step="1">'],
     ['motivazione', 'Motivazione', '<input data-mm="motivazione" id="mm-mot" data-lista="dl-motivazioni" autocomplete="off" placeholder="Cerca motivazione…">'],
-    ['operatore', 'Operatore', '<input data-mm="operatore" list="dl-operatori" placeholder="Cerca…">'],
+    ['operatore', 'Operatore', '<input data-mm="operatore" data-lista="dl-operatori" autocomplete="off" placeholder="Cerca operatore…">'],
     ['materiale', 'Materiale richiesto', `<select data-mm="materiale">${opzioni(S.ana.materiali, '')}</select>`],
     ['note', 'Note', '<input data-mm="note">'],
     ...(isMag() ? [['stato_elab', 'Stato elaborazione', '<select data-mm="stato_elab"><option>Si</option><option>Non Richiedere</option></select>']] : []),
@@ -1727,11 +1727,12 @@ async function ricalcolaSelRighe() {
 
 /* --- menu con ricerca (Inserimento: Componente e Motivazione, anche nella finestra della riga): si scrive per cercare,
    frecce + Invio (o clic) per scegliere, Esc per chiudere --- */
-const MR_SEL = 'tr.riga-nuova select[data-f="componente"], tr.riga-nuova input[data-f="motivazione"], #e-comp, #e-mot, #el-art, #mm-mot';
+const MR_SEL = 'tr.riga-nuova select[data-f="componente"], tr.riga-nuova input[data-f="motivazione"], tr.riga-nuova input[data-f="operatore"], tr.riga-nuova input[data-f="team_leader"], tr.riga-nuova select[data-f="conceria"], tr.riga-nuova select[data-f="materiale"], '
+  + '#e-comp, #e-mot, #e-op, #e-tl, #e-conc, #e-mat, #el-art, #mm-mot, #velo [data-mm="operatore"], #velo [data-mm="team_leader"], #velo [data-mm="conceria"], #velo [data-mm="materiale"]'; // menu con la ricerca
 let MR = null;
 const mrNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 function mrVoci(el) {
-  if (el.tagName === 'SELECT') return [...el.options].filter(o => o.value !== '' && !o.disabled).map(o => ({ v: o.value, t: o.textContent, cls: o.className, sub: '' }));
+  if (el.tagName === 'SELECT') return [...el.options].filter(o => !o.disabled && (o.value !== '' || el.id === 'el-art' || /conceria|materiale/.test(el.dataset.f || el.dataset.mm || el.id) || el.id === 'e-conc' || el.id === 'e-mat')).map(o => ({ v: o.value, t: o.value === '' ? (o.textContent.trim() && o.textContent.trim() !== '—' ? o.textContent : '— (nessuna)') : o.textContent, cls: o.className, sub: '' }));
   const dl = document.getElementById(el.dataset.lista || ''); if (!dl) return [];
   return [...dl.options].map(o => ({ v: o.value, t: o.value, cls: '', sub: (o.textContent || '').trim() }));
 }
@@ -2165,12 +2166,12 @@ function formRiga(r, pre) {
       <label class="campo">Data<input type="date" id="e-data" value="${esc(d.data || '')}" max="${giorniFa(-7)}" ${ro}></label>
       <label class="campo">Bollettino<input id="e-boll" value="${esc(d.bollettino || '')}" ${ro}></label>
       <label class="campo">Conceria<select id="e-conc" ${dis}>${opzioni(S.ana.concerie, d.conceria)}</select></label>
-      <label class="campo">Team leader<input id="e-tl" list="dl-operatori" value="${esc(d.team_leader || '')}" placeholder="Cerca…" ${ro}></label>
+      <label class="campo">Team leader<input id="e-tl" data-lista="dl-operatori" autocomplete="off" value="${esc(d.team_leader || '')}" placeholder="Cerca team leader…" ${ro}></label>
       <label class="campo largo">Codice articolo<span class="obbl">*</span><input id="e-art" list="dl-articoli" value="${esc(pf ? pf + ' — ' + (S.art.get(pf) || '') : '')}" placeholder="Codice PF o descrizione…" autocomplete="off" ${ro}></label>
       <label class="campo largo">Componente<span class="obbl">*</span><select id="e-comp" ${dis || (pf ? '' : 'disabled')}>${opzioniComponenti(pf, d.componente)}</select></label>
       <label class="campo">Pz KO<span class="obbl">*</span><input type="number" min="0" step="1" id="e-pz" value="${esc(d.pz_ko ?? '')}" ${ro}></label>
       <label class="campo largo">Motivazione<span class="obbl">*</span><input id="e-mot" data-lista="dl-motivazioni" autocomplete="off" value="${esc(d.motivazione || '')}" placeholder="Cerca motivazione…" ${ro}><span class="sub" id="e-motinfo" style="font-weight:500">${infoMot(d.motivazione)}</span></label>
-      <label class="campo"><span>Operatore<b class="stella-op" hidden style="color:#e00000"> *</b></span><input id="e-op" list="dl-operatori" value="${esc(d.operatore || '')}" placeholder="Cerca…" ${ro}></label>
+      <label class="campo"><span>Operatore<b class="stella-op" hidden style="color:#e00000"> *</b></span><input id="e-op" data-lista="dl-operatori" autocomplete="off" value="${esc(d.operatore || '')}" placeholder="Cerca operatore…" ${ro}></label>
       <label class="campo">Materiale richiesto<select id="e-mat" ${dis}>${opzioni(S.ana.materiali, d.materiale)}</select></label>
       <label class="campo"${isMag() ? '' : ' title="Gestito dal magazzino"'}>Stato elaborazione<select id="e-stato" ${isMag() ? dis : 'disabled'}><option ${d.stato_elab !== 'Non Richiedere' ? 'selected' : ''}>Si</option><option ${d.stato_elab === 'Non Richiedere' ? 'selected' : ''}>Non Richiedere</option></select></label>
       <label class="campo largo">Note<input id="e-note" value="${esc(d.note || '')}" ${ro}></label>
