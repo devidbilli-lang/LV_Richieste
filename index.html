@@ -37,6 +37,10 @@ header{position:sticky;top:0;z-index:20;background:#fff;color:var(--testo);borde
 .spazio{flex:1}
 @media (max-width:1400px){.barra .marchio-app{display:none}} /* schermi stretti: spazio alle linguette */
 .chip{background:var(--grigio-chiaro);border:1px solid var(--bordo);border-radius:999px;padding:3px 10px;font-size:13px;white-space:nowrap}
+/* profilo in alto a destra: pillola col colore dell'app e alone che si accende e si spegne piano sul bordo */
+.barra .chip{--alone:#fb8a3c;background:var(--ciano);border:1.5px solid var(--alone);color:#111;font-weight:600;padding:3px 13px;animation:aloneProfilo 2.8s ease-in-out infinite}
+@keyframes aloneProfilo{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 7px 2px var(--alone)}}
+@media (prefers-reduced-motion:reduce){.barra .chip{animation:none;box-shadow:0 0 5px 1px var(--alone)}}
 .btn-header{background:#fff;border:1px solid var(--bordo);color:var(--testo);border-radius:8px;padding:3px 10px;cursor:pointer}
 .btn-header:hover{border-color:var(--testo)}
 /* linguette arancioni (come Data Analytics); Database, Profili e Importa grigio scuro */
