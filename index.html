@@ -180,6 +180,12 @@ table.foglio td.c-centro{text-align:center}
 table.foglio td.c-tl{font-style:italic;text-align:center}
 table.foglio td.c-auto-s{background:#e6e6e6} /* si compilano da sole (rosa/giallo delle righe Non Richiedere/accessori restano sopra) */
 table.foglio td.nr{background:#ffd4f8}
+/* materiale richiesto: etichetta dentro il Componente (righe salvate) e piccolo menu «⋯» accanto al componente (righe nuove) */
+.tag-mat{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#e8eefc;border:1px solid #9db2e8;color:#23408e;font-size:11px;font-weight:700;white-space:nowrap;vertical-align:middle}
+#r-tab tr.riga-nuova .comp-mat{display:flex;align-items:center;gap:5px}
+#r-tab tr.riga-nuova .comp-mat select[data-f=componente]{flex:1 1 auto;min-width:180px}
+#r-tab tr.riga-nuova select.sel-mat{flex:0 0 auto;width:auto!important;field-sizing:content;max-width:130px;margin-left:0;padding:3px 6px;border-radius:999px;background:#e8eefc;border:1px solid #9db2e8;color:#23408e;font-size:11px;font-weight:700;cursor:pointer;vertical-align:middle}
+#r-tab tr.riga-nuova select.sel-mat:has(option[value=""]:checked){background:#f3f3f3;border-color:#d0d0d0;color:#666;font-weight:700;padding:3px 7px}
 table.foglio td.nota{background:#e2d2ff;color:#2e1a66} /* note: lilla, stacca sia dall azzurro CC sia dall arancio LV */
 table.foglio td.acc{background:#e7ff78}
 table.foglio td.sku-nota{color:#ff0000}
@@ -1092,7 +1098,7 @@ function opzioni(lista, sel, vuota = '—') { return `<option value="">${vuota}<
 function codiceDaArt(v) { return String(v || '').split('—')[0].trim().toUpperCase(); }
 const COL_FOGLIO = [['numero', 'Codice Richiesta'], ['data', 'Data'], ['bollettino', 'Bollettino'], ['conceria', 'Conceria'], ['team_leader', 'Team Leader'],
   ['sku', 'SKU'], ['descrizione', 'Descrizione'], ['componente', 'Componente'], ['pz_ko', 'Pz KO'], ['motivazione', 'Motivazione'], ['responsabilita', 'Responsabilità'], ['operatore', 'Operatore'],
-  ['materiale', 'Materiale Richiesto'], ['note', 'Note'], ['minuti', 'Minuti', 'n'], ['totale_eur', 'Totale', 'n'], ['stato', 'Stato Richiesta']];
+  ['note', 'Note'], ['minuti', 'Minuti', 'n'], ['totale_eur', 'Totale', 'n'], ['stato', 'Stato Richiesta']];
 // stesse formattazioni condizionali del foglio Google
 // Totale 0 € (solo magazzino e amministratore, non le linee): la cella si accende in rosso, in alto compare il conteggio e dopo un salvataggio arriva l'avviso
 const totZero = r => isMag() && !r._nuova && r.totale_eur !== null && r.totale_eur !== undefined && r.totale_eur !== '' && Number(r.totale_eur) === 0;
@@ -1277,7 +1283,8 @@ function cellaFoglio(r, k) {
     case 'numero': return r._nuova ? '<span class="badge" style="background:#111;color:#fff">NUOVA</span>' : r.stato_elab === 'Non Richiedere' ? `<span class="num-nr" title="Stato elaborazione: Non richiedere">${r.numero ? esc(r.numero) + '<br>' : ''}Non richiedere</span>` : r.numero ? `<span title="${r.stato_calc === 'Chiusa' ? 'Richiesta chiusa' : 'N° richiesta assegnato'}">${esc(r.numero)}</span>` : '<span title="In attesa del N° richiesta dal magazzino"></span>';
     case 'stato_elab': return r.stato_elab === 'Non Richiedere' ? 'Non Richiedere' : r.stato_calc === 'Chiusa' ? 'Chiusa' : r.numero ? esc(r.stato_elab || 'Si') : ''; // vuoto finché non c'è il numero
     case 'componente': { const n = r.rinforzi ? r.rinforzi.split(' | ').length : 0;
-      return esc(r.componente ?? '') + (n ? ` <span class="rinf-badge" title="Comprende: ${esc(r.rinforzi.split(' | ').join(', '))}">+${n} rinf.</span>` : ''); }
+      return esc(r.componente ?? '') + (n ? ` <span class="rinf-badge" title="Comprende: ${esc(r.rinforzi.split(' | ').join(', '))}">+${n} rinf.</span>` : '')
+        + (r.materiale ? ` <span class="tag-mat" title="Materiale richiesto">${esc(r.materiale)}</span>` : ''); } // materiale richiesto: etichetta nel componente
     case 'sku': return r.sku ? `<span class="txt-forte">${esc(r.sku)}</span>` : ''; // nero grassetto corsivo, senza pillola
     case 'data': return dIt(r.data);
     case 'pz_ko': return fmtN(r.pz_ko);
@@ -1348,7 +1355,8 @@ function cellaNuovaBase(n, k) {
     case 'bollettino': return `<input data-f="bollettino" value="${esc(n.bollettino)}" style="min-width:60px">`;
     case 'conceria': return `<select data-f="conceria" style="min-width:80px">${opzioni(S.ana.concerie, n.conceria)}</select>`;
     case 'team_leader': return `<input data-f="team_leader" data-lista="dl-operatori" autocomplete="off" placeholder="Cerca…" value="${esc(n.team_leader)}" style="min-width:110px">`;
-    case 'componente': return `<select data-f="componente" style="min-width:180px" ${comps.length ? '' : 'disabled'}>${opzioniComponenti(comps.length ? n.sku : '', n.componente)}</select>`;
+    case 'componente': return `<div class="comp-mat"><select data-f="componente" style="min-width:180px" ${comps.length ? '' : 'disabled'}>${opzioniComponenti(comps.length ? n.sku : '', n.componente)}</select>`
+      + `<select data-f="materiale" class="sel-mat" title="Materiale richiesto (facoltativo): componente intero o solo una parte">${[['', '⋯'], ...[...new Set([...(S.ana.materiali || []), ...(n.materiale ? [n.materiale] : [])])].map(x => [x, x])].map(([v, t]) => `<option value="${esc(v)}" ${(n.materiale || '') === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></div>`;
     case 'sku': return `<input data-f="sku" list="dl-articoli" value="${esc(n.sku)}" placeholder="Articolo" autocomplete="off" style="min-width:160px">`;
     case 'descrizione': return esc(S.art.get(n.sku) || '');
     case 'pz_ko': return `<input data-f="pz_ko" type="number" min="1" step="1" inputmode="numeric" value="${esc(n.pz_ko)}" style="width:56px;text-align:center">`;
@@ -1743,7 +1751,7 @@ const MR_SEL = 'tr.riga-nuova select[data-f="componente"], tr.riga-nuova input[d
 let MR = null;
 const mrNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 function mrVoci(el) {
-  if (el.tagName === 'SELECT') return [...el.options].filter(o => !o.disabled && (o.value !== '' || el.id === 'el-art' || /conceria|materiale/.test(el.dataset.f || el.dataset.mm || el.id) || el.id === 'e-conc' || el.id === 'e-mat')).map(o => ({ v: o.value, t: o.value === '' ? (o.textContent.trim() && o.textContent.trim() !== '—' ? o.textContent : '— (nessuna)') : o.textContent, cls: o.className, sub: '' }));
+  if (el.tagName === 'SELECT') return [...el.options].filter(o => !o.disabled && (o.value !== '' || el.id === 'el-art' || /conceria|materiale/.test(el.dataset.f || el.dataset.mm || el.id) || el.id === 'e-conc' || el.id === 'e-mat')).map(o => ({ v: o.value, t: o.value === '' ? (el.dataset.f === 'materiale' ? '— componente intero (nessun materiale)' : o.textContent.trim() && o.textContent.trim() !== '—' ? o.textContent : '— (nessuna)') : o.textContent, cls: o.className, sub: '' }));
   const dl = document.getElementById(el.dataset.lista || ''); if (!dl) return [];
   return [...dl.options].map(o => ({ v: o.value, t: o.value, cls: '', sub: (o.textContent || '').trim() }));
 }
