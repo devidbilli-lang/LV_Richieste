@@ -3113,7 +3113,7 @@ function disegnaModulo() {
     return seg * (x - y);
   });
   const righe = comp; // solo i componenti della richiesta
-  const v = (x, k) => k === 'componente' ? (x._rinf ? '↳ ' : '') + esc(x[k] || '') : k === 'pz' ? fmtN(x[k]) : fmt(x[k], 1);
+  const v = (x, k) => k === 'componente' ? (x._rinf ? '↳ ' : '') + esc(x[k] || '') + (x.materiale ? ` <span class="tag-mat" title="Materiale richiesto">${esc(x.materiale)}</span>` : '') : k === 'pz' ? fmtN(x[k]) : fmt(x[k], 1);
   const freccia = k => o.k === k ? `<span class="mod-fr">${o.dir === 'asc' ? '▲' : '▼'}</span>` : '';
   $('#mo-tab').innerHTML = `<table class="mod-tabella"><thead><tr>${COL_MODULO.map(([k, t]) => `<th class="${k === 'pz' ? 'rosso' : ''}${k === 'componente' ? ' sx' : ''}" onclick="ordinaModulo('${k}')">${t}${freccia(k)}</th>`).join('')}</tr></thead>
     <tbody>${righe.map((x, i) => `<tr class="${x._rinf ? 'rinf' : ''}">${COL_MODULO.map(([k]) => `<td class="${k === 'pz' ? 'rosso' : ''}${k === 'componente' ? ' sx' : ''}">${v(x, k)}</td>`).join('')}</tr>`).join('')}</tbody></table>
