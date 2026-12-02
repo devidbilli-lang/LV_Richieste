@@ -1089,8 +1089,8 @@ const COL_FOGLIO = [['numero', 'Codice Richiesta'], ['stato_elab', 'Stato Elabor
   ['sku', 'SKU'], ['descrizione', 'Descrizione'], ['componente', 'Componente'], ['pz_ko', 'Pz KO'], ['motivazione', 'Motivazione'], ['responsabilita', 'Responsabilità'], ['operatore', 'Operatore'],
   ['materiale', 'Materiale Richiesto'], ['note', 'Note'], ['minuti', 'Minuti', 'n'], ['totale_eur', 'Totale', 'n'], ['stato', 'Stato Richiesta']];
 // stesse formattazioni condizionali del foglio Google
-// Totale 0 €: la cella si accende in rosso, in alto compare il conteggio e dopo un salvataggio arriva l'avviso
-const totZero = r => !r._nuova && r.totale_eur !== null && r.totale_eur !== undefined && r.totale_eur !== '' && Number(r.totale_eur) === 0;
+// Totale 0 € (solo magazzino e amministratore, non le linee): la cella si accende in rosso, in alto compare il conteggio e dopo un salvataggio arriva l'avviso
+const totZero = r => isMag() && !r._nuova && r.totale_eur !== null && r.totale_eur !== undefined && r.totale_eur !== '' && Number(r.totale_eur) === 0;
 const maxIdRighe = () => (S.cache.righe || []).reduce((m, r) => Math.max(m, Number(r.id) || 0), 0);
 function controllaZeri() {
   const ch = $('#r-zero'), td = $$('#r-tab td.tot-zero');
@@ -1166,7 +1166,7 @@ function vistaFoglio() {
       <div class="pillole">${PERIODI.map(([k, t]) => `<button data-p="${k}" class="${!f.sett && f.periodo === k ? 'att' : ''}">${t}</button>`).join('')}</div>
       ${isMag() ? `<select id="r-stato" class="filtro-sel" title="Stato">${[['', 'Tutti gli stati'], ['aperte', 'Aperte'], ['da_elaborare', 'Da elaborare'], ['in_corso', 'In corso'], ['chiusa', 'Chiuse'], ['non_richiedere', 'Non richiedere']]
         .map(([k, t]) => `<option value="${k}" ${f.stato === k ? 'selected' : ''}>${t}</option>`).join('')}</select>` : ''}
-      <button type="button" id="r-zero" class="chip-zero nascosto" onclick="vaiZero()" title="Righe con Totale 0 €: clic per andare alla prossima"></button>
+      ${isMag() ? '<button type="button" id="r-zero" class="chip-zero nascosto" onclick="vaiZero()" title="Righe con Totale 0 €: clic per andare alla prossima"></button>' : ''}
       <span class="sub" id="r-info"></span>
       <div class="spazio" style="flex:1"></div>
       <button class="icona" onclick="esportaRighe()" title="Esporta CSV">⤓ CSV</button>
