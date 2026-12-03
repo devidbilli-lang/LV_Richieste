@@ -825,7 +825,7 @@ const minTot = r => ['min_taglio', 'min_prep', 'min_ting', 'min_rma'].reduce((a,
 
 /* ---------- stato applicazione ---------- */
 const S = {
-  token: store.get('rlv_token'), profilo: null, ana: null, vista: null,
+  token: null, profilo: null, // la sessione non si conserva: a ogni ricarica o riapertura si riparte dal login ana: null, vista: null,
   prossimo: '', filtri: {}, cache: {}, nuove: [], nuoveScheda: '',
 };
 const isMag = () => S.profilo && (S.profilo.ruolo === 'magazzino' || S.profilo.ruolo === 'admin');
@@ -926,6 +926,7 @@ function dataLunga() { return new Date().toLocaleDateString('it-IT', { weekday: 
 async function avvia() {
   if (!API()) return schermataConfig();
   caricaLogo();
+  store.del('rlv_token'); // toglie la sessione salvata dalle versioni precedenti
   if (S.token) {
     try {
       const me = await api('/api/me');
@@ -971,7 +972,7 @@ async function entra() {
   try {
     const r = await api('/api/login', { method: 'POST', body: { nome, password } });
     S.token = r.token; S.profilo = r.profilo;
-    store.set('rlv_token', r.token); store.set('rlv_ultimo', nome);
+    store.set('rlv_ultimo', nome); // resta solo il profilo proposto nel login, non la sessione
     await caricaAnagrafiche();
     mostraApp();
   } catch (e) { toast(e.message, 'err'); }
