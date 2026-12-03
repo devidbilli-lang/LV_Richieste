@@ -1998,7 +1998,7 @@ function eventiNuove() {
       if (!String(n.componente || '').startsWith(cod + '-')) n.componente = '';
       const td = $('td[data-k="componente"]', tr); td.innerHTML = cellaNuova(n, 'componente');
       el.classList.toggle('errato', !!cod && !S.compPerPf.has(cod));
-      if (S.compPerPf.has(cod) && e.type === 'change') $('select', td).focus();
+      // si resta sul campo appena compilato: niente salto automatico al Componente (la barra non scorre da sola)
     } else n[f] = el.value;
     aggiornaCelleNuova(tr, n);
     salvaNuoveLocale(); aggiornaBarraNuove();
