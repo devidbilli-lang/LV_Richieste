@@ -994,7 +994,7 @@ function voci() {
   // admin: tutto · magazzino: Da elaborare, Avanzamento, Modulo · linea: solo il proprio foglio (col suo nome)
   if (r !== 'magazzino') v.push(['foglio', r === 'scheda' ? S.profilo.nome : 'Inserimento Dati']);
   if (r !== 'scheda') { v.push(['elabora', 'Da elaborare']); v.push(['avanzamento', 'Avanzamento']); v.push(['modulo', 'Modulo']); }
-  if (r === 'admin' || respProfilo()) v.push(['responsabilita', r === 'scheda' ? 'Riepilogo ' + respProfilo() : 'Responsabilità']); // il magazzino non la vede
+  if (r === 'admin' || respProfilo()) v.push(['responsabilita', r === 'scheda' ? 'Riepilogo ' + respProfilo() : 'Responsabilità']); // il magazzino non la vede; l'amministratore: tutte; le linee: la loro
   if (r === 'admin') { v.push(['analytics', 'Data Analytics']); v.push(['anagrafiche', 'Database']); v.push(['profili', 'Profili']); v.push(['import', 'Importa']); }
   return v;
 }
@@ -3237,7 +3237,7 @@ function vistaResponsabilita() {
       <div class="pillole" id="rs-op"><button data-o="0" class="${f.senzaOp ? '' : 'att'}">Tutte</button><button data-o="1" class="${f.senzaOp ? 'att' : ''}">Senza operatore</button></div>
       <span class="sub" id="rs-info"></span>
     </div>
-    <div class="rs-titolo"><h2 id="rs-h2">${titoloResp(resp)}</h2><span class="sub">riepilogo di tutti i fogli</span></div>
+    <div class="rs-titolo"><h2 id="rs-h2">${titoloResp(resp)}</h2><span class="sub" id="rs-sub">riepilogo di tutti i fogli</span></div>
     <div class="rs-kpi" id="rs-kpi"></div>
     <div class="rs-griglia">
       <div class="card"><h3>Per componente</h3><div id="rs-comp"></div></div>
@@ -3262,6 +3262,7 @@ async function caricaResponsabilita() {
     const per = intervalloFiltro(f);
     const r = await api('/api/responsabilita', { query: { anno: annoSel(), resp: f.resp, dal: per.dal, al: per.al, q: f.q, senza_op: f.senzaOp ? 1 : '' } });
     if (seq !== S.seqResp || !$('#rs-kpi')) return;
+    if ($('#rs-sub')) $('#rs-sub').textContent = r.prep ? `solo le segnalazioni del reparto ${r.prep}` : 'riepilogo di tutti i fogli';
     const t = r.totali || {};
     $('#rs-info').textContent = r.righe.length >= 1000 ? 'dettaglio limitato alle ultime 1.000 segnalazioni' : '';
     $('#rs-kpi').innerHTML = [['Pz KO', t.pz, 'rosso'], ['Segnalazioni', t.n], ['Senza operatore', t.senza_op, t.senza_op ? 'ambra' : ''], ['Componenti', t.componenti], ['Fogli', t.fogli]]
