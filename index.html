@@ -478,11 +478,11 @@ body.con-pannello main{padding-bottom:52vh}
 .login{--alone:#fb8a3c;max-width:380px;margin:9vh auto;background:#fff;border:2px solid var(--alone);border-radius:16px;padding:26px;box-shadow:0 0 10px 2px var(--alone),0 18px 50px rgba(0,0,0,.08);animation:aloneLogin 2.8s ease-in-out infinite} /* bordo al neon del colore dell'app, come la pillola del profilo */
 @keyframes aloneLogin{0%,100%{box-shadow:0 0 6px 1px var(--alone),0 18px 50px rgba(0,0,0,.08)}50%{box-shadow:0 0 22px 6px var(--alone),0 18px 50px rgba(0,0,0,.08)}}
 .login h1{margin:0 0 18px;font-size:22px;text-align:center}
-.login-loghi{display:flex;align-items:center;justify-content:center;gap:18px;margin:2px 0 14px}
+.login-loghi{display:flex;align-items:center;justify-content:center;gap:18px;height:72px;margin:2px 0 14px} /* altezza fissa: riquadro identico in CC e LV */
 .login-dimar{height:34px;width:auto;display:block}
 .login-logo{display:flex;align-items:center;padding-left:18px;border-left:1px solid var(--bordo)}
 .login-logo:empty{display:none}
-.login-logo img{max-height:64px;max-width:170px;display:block}
+.login-logo img{max-height:62px;max-width:170px;display:block} /* stessa misura in CC e LV (il logo viene ritagliato dai margini vuoti) */
 .login .marchio{font-weight:800;letter-spacing:.08em;color:var(--testo);font-size:13px}
 .login .logo-img{max-height:70px;max-width:100%;margin:0 auto 14px}
 .pw{position:relative}
@@ -949,8 +949,21 @@ function salvaConfig() {
   if (!/^https?:\/\//.test(u)) return toast('Indirizzo non valido', 'err');
   store.set('rlv_api', u); avvia();
 }
+// toglie i margini vuoti (trasparenti o bianchi) intorno al logo caricato: nel login il simbolo riempie tutto lo spazio
+async function logoRitagliato(src) {
+  if (!src) return src; if (S.logoRit && S.logoRit[0] === src) return S.logoRit[1];
+  const img = new Image(); img.src = src; await img.decode();
+  const w = img.naturalWidth, h = img.naturalHeight; if (!w || !h || w * h > 16e6) return src;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, w, h).data; let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (d[i + 3] > 16 && !(d[i] > 240 && d[i + 1] > 240 && d[i + 2] > 240)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+  let out = src;
+  if (x1 >= x0 && y1 >= y0 && (x1 - x0 + 1 < w || y1 - y0 + 1 < h)) { const o = document.createElement('canvas'); o.width = x1 - x0 + 1; o.height = y1 - y0 + 1; o.getContext('2d').drawImage(c, x0, y0, o.width, o.height, 0, 0, o.width, o.height); out = o.toDataURL('image/png'); }
+  S.logoRit = [src, out]; return out;
+}
+function logoLoginRitaglia() { const im = $('#login-logo img'), src = S.logo; if (im && src) logoRitagliato(src).then(u => { if (S.logo === src && im.isConnected) im.src = u; }).catch(() => {}); }
 async function schermataLogin() {
-  const logoLogin = () => S.logo ? `<img src="${S.logo}" alt="Logo">` : '';
+  const logoLogin = () => S.logo ? `<img src="${S.logoRit && S.logoRit[0] === S.logo ? S.logoRit[1] : S.logo}" alt="Logo">` : '';
   $('#app').innerHTML = `<div class="login"><div class="login-loghi"><img src="${LOGO_DIMAR}" alt="DiMar Group" class="login-dimar"><span class="login-logo" id="login-logo">${logoLogin()}</span></div><h1>LV_Richieste</h1>
     <form id="f-login" onsubmit="event.preventDefault();entra()">
       <label class="campo">Profilo<select id="l-nome"><option value="">Caricamento…</option></select></label>
@@ -958,6 +971,7 @@ async function schermataLogin() {
       <button class="btn prim" style="width:100%;margin-top:16px">Entra</button>
     </form>
     ${API_URL ? '' : `<p class="sub" style="margin-top:14px">Server: ${esc(API())} · <a href="#" onclick="store.del('rlv_api');avvia();return false">cambia</a></p>`}</div>`;
+  logoLoginRitaglia();
   try {
     const { profili } = await api('/api/profili');
     const ultimo = store.get('rlv_ultimo');
@@ -965,7 +979,7 @@ async function schermataLogin() {
     if (ultimo) $('#l-pw').focus();
   } catch (e) { $('#l-nome').innerHTML = '<option value="">Server non raggiungibile</option>'; toast(e.message, 'err'); }
   await caricaLogo();
-  const ll = $('#login-logo'); if (ll) ll.innerHTML = logoLogin();
+  const ll = $('#login-logo'); if (ll) { ll.innerHTML = logoLogin(); logoLoginRitaglia(); }
 }
 async function entra() {
   const nome = $('#l-nome').value, password = $('#l-pw').value;
