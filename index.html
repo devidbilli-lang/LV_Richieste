@@ -4687,7 +4687,7 @@ async function salvaProfilo(id) {
 const SCHEDE_FOGLIO = ['Preparazione DG', 'Sara Visintin', 'Francesca Odorico', 'Mario Todini', 'Giorgia Strada', 'Giuseppe Mazzei', 'Andrea Bianchi', 'RMA', 'Tingitura'];
 function vistaImport() {
   $('#vista').innerHTML = `<div class="card"><h2>Importa dai file Google Sheets</h2>
-    <p class="sub">Scarica i due file da Google Sheets (File → Scarica → Microsoft Excel) e caricali qui. Le tabelle selezionate vengono <b>sostituite</b> con il contenuto dei file:
+    <p class="sub">Scarica i due file da Google Sheets (File → Scarica → Microsoft Excel) e caricali qui. Le tabelle selezionate vengono <b>sostituite</b> con il contenuto dei file (per le righe si sostituiscono solo quelle importate: le righe inserite dall'app restano):
       utile per il primo caricamento e per riallineare i dati prima del passaggio definitivo all'app.</p>
     <div class="griglia" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">
       <label class="campo">LV_Richieste_Valentano.xlsx (schede, Database, LV, items BC)<input type="file" id="im-ric" accept=".xlsx"></label>
@@ -4735,6 +4735,17 @@ const vData = v => {
 };
 const vBool = v => v === true || v === 1 || String(v).toUpperCase() === 'TRUE' || String(v).toUpperCase() === 'VERO' ? 1 : 0;
 const col = L => { let n = 0; for (const ch of L) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+// righe senza Data nel foglio: prendono la data dell'ultima riga sopra che ce l'ha (stesso foglio: di solito sono inserite lo stesso giorno);
+// le prime righe del foglio senza data prendono quella della prima riga sotto
+function riempiDateVuote(righe) {
+  const perFoglio = new Map(); righe.forEach(r => { if (!perFoglio.has(r.scheda)) perFoglio.set(r.scheda, []); perFoglio.get(r.scheda).push(r); });
+  let n = 0;
+  for (const rr of perFoglio.values()) {
+    let ult = null; for (const r of rr) { if (r.data) ult = r.data; else if (ult) { r.data = ult; n++; } }
+    let dopo = null; for (let i = rr.length - 1; i >= 0; i--) { const r = rr[i]; if (r.data) dopo = r.data; else if (dopo) { r.data = dopo; n++; } }
+  }
+  return n;
+}
 function righeFoglio(wb, nome) { const ws = wb.Sheets[nome]; if (!ws) return null; return XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null, blankrows: true }); }
 function unici(arr) { const s = new Set(), out = []; for (const x of arr) { if (x && !s.has(x)) { s.add(x); out.push(x); } } return out; }
 
@@ -4789,6 +4800,8 @@ async function analizzaImport() {
           n++;
         });
       }
+      const dateRiempite = riempiDateVuote(T.righe);
+      if (dateRiempite) avvisi.push(`${dateRiempite} righe senza Data nel foglio: presa la data della riga sopra`);
       if (!fE) {
         const av = righeFoglio(wb, 'Avanzamento Richieste');
         if (av) { T.richieste = mappaAvanzamento(av); avvisi.push('Avanzamento preso dal foglio nascosto del file richieste (carica LV_Elaborazione per la versione originale)'); }
@@ -4825,10 +4838,9 @@ async function eseguiImport() {
   const sel = $$('.im-sel').filter(c => c.checked).map(c => c.value);
   if (!sel.length) return toast('Seleziona almeno una tabella', 'err');
   let avviso = '';
-  try { const c = await api('/api/admin/conteggi'); if (c.righe_app && sel.includes('righe')) avviso = `\n\nATTENZIONE: nel database ci sono ${fmtN(c.righe_app)} righe inserite dall'app. Reimportando le righe verranno CANCELLATE.`;
+  try { const c = await api('/api/admin/conteggi'); if (c.righe_app && sel.includes('righe')) avviso = `\n\nLe ${fmtN(c.righe_app)} righe inserite dall'app RESTANO: si sostituiscono solo le righe importate dal foglio.`;
     if (c.richieste && sel.includes('richieste')) avviso += `\n\nL'avanzamento attuale (${fmtN(c.richieste)} richieste) verrà sostituito da quello del file.`; } catch (e) {}
   if (!confirm(`Le tabelle selezionate (${sel.length}) verranno svuotate e ricaricate dai file. Continuare?${avviso}`)) return;
-  if (avviso.includes('CANCELLATE') && prompt('Per confermare scrivi CANCELLA') !== 'CANCELLA') return toast('Importazione annullata');
   const T = S.cache.imp, log = $('#im-log'); log.style.display = 'block'; log.textContent = '';
   const scrivi = s => { log.textContent += s + '\n'; log.scrollTop = log.scrollHeight; };
   const tot = sel.reduce((a, k) => a + Math.max(1, T[k].length), 0); let fatti = 0;
