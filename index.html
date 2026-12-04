@@ -974,7 +974,10 @@ function faviconDimmerabile() {
       const v = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N), o = (0.25 + 0.75 * v).toFixed(2), sd = (2 + 3 * v).toFixed(1); // alone al neon: più o meno acceso e largo
       fotogrammi.push('data:image/svg+xml;base64,' + btoa(base.replace('stdDeviation="4.5"', `stdDeviation="${sd}"`).replace('stroke-opacity="1" filter', `stroke-opacity="${o}" filter`)));
     }
-    let k = 0; S.faviconAnim = setInterval(() => { link.href = fotogrammi[k = (k + 1) % N]; }, Math.round(2800 / N));
+    let k = 0; const passo = () => { link.href = fotogrammi[k = (k + 1) % N]; }, ms = Math.round(2800 / N);
+    // il ritmo lo dà un worker: i timer dei worker non vengono rallentati quando la scheda è in secondo piano, così il neon pulsa sempre
+    try { const w = new Worker(URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms})`], { type: 'text/javascript' }))); w.onmessage = passo; S.faviconAnim = w; }
+    catch (e) { S.faviconAnim = setInterval(passo, ms); }
   } catch (e) {}
 }
 async function schermataLogin() {
