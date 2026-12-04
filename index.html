@@ -1934,6 +1934,7 @@ async function ricalcolaSelRighe() {
 const MR_SEL = 'td select.ce-ed, td input.ce-ed[data-lista], tr.riga-nuova select[data-f="componente"], tr.riga-nuova input[data-f="motivazione"], tr.riga-nuova input[data-f="operatore"], tr.riga-nuova input[data-f="team_leader"], tr.riga-nuova select[data-f="conceria"], tr.riga-nuova select[data-f="materiale"], '
   + '#e-comp, #e-mot, #e-op, #e-tl, #e-conc, #e-mat, #el-art, #mm-mot, #velo [data-mm="operatore"], #velo [data-mm="team_leader"], #velo [data-mm="conceria"], #velo [data-mm="materiale"]'; // menu con la ricerca
 let MR = null;
+const svuotaScelta = el => { if (!el || el.tagName !== 'SELECT' || el.disabled || el.value === '' || ![...el.options].some(o => o.value === '')) return false; el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); return true; }; // Canc/← su un menu (Componente, Conceria, Materiale…): si svuota solo quella cella
 const mrNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 function mrVoci(el) {
   if (el.tagName === 'SELECT') return [...el.options].filter(o => !o.disabled && (o.value !== '' || el.id === 'el-art' || /conceria|materiale/.test(el.dataset.f || el.dataset.mm || el.id) || el.id === 'e-conc' || el.id === 'e-mat')).map(o => ({ v: o.value, t: o.value === '' ? (el.dataset.f === 'materiale' ? '— componente intero (nessun materiale)' : o.textContent.trim() && o.textContent.trim() !== '—' ? o.textContent : '— (nessuna)') : o.textContent, cls: o.className, sub: '' }));
@@ -2016,11 +2017,13 @@ document.addEventListener('keydown', e => {
     else if (k === 'PageDown' || k === 'PageUp') { ferma(); mrMuovi(k === 'PageDown' ? 8 : -8); }
     else if (k === 'Enter') { ferma(); if (MR.att >= 0) mrScegli(MR.att); else mrChiudi(true); }
     else if (k === 'Escape') { ferma(); mrChiudi(true); }
+    else if ((k === 'Backspace' || k === 'Delete') && MR.sel && !MR.cerca.value) { const el = MR.el; ferma(); mrChiudi(true); svuotaScelta(el); }
     else if (k === 'Tab') { if (MR.att >= 0 && (MR.sel ? MR.cerca.value.trim() : MR.el.value.trim())) mrScegli(MR.att); else mrChiudi(true); } // il Tab prosegue alla casella dopo
     else if (MR.sel) e.stopPropagation(); // si scrive nella ricerca: niente scorciatoie della tabella
     return;
   }
   const el = e.target; if (!el.matches || !el.matches(MR_SEL) || el.disabled || e.ctrlKey || e.metaKey) return;
+  if (el.tagName === 'SELECT' && (e.key === 'Backspace' || e.key === 'Delete')) { e.preventDefault(); svuotaScelta(el); return; }
   if (el.tagName === 'SELECT') {
     if (e.key.length === 1 && e.key !== ' ' && !e.altKey) { e.preventDefault(); mrApri(el, e.key); } // si inizia a scrivere: si apre la ricerca con quella lettera
     else if (e.key === 'ArrowDown' || e.key === ' ' || e.key === 'F4') { e.preventDefault(); mrApri(el, ''); }
@@ -2139,6 +2142,15 @@ function eventiNuove() {
     salvaNuoveLocale(e.type === 'change'); aggiornaBarraNuove();
   };
   tb.addEventListener('input', agg); tb.addEventListener('change', agg);
+  // Articolo come in Google Fogli: entrando nella cella il codice è tutto selezionato (si riscrive o si cancella con un tasto);
+  // Canc (o ← con tutto selezionato) svuota la cella e con lei componente, collezione e preparazione, senza togliere la riga
+  tb.addEventListener('focusin', e => { const el = e.target; if (el.matches && el.matches('tr.riga-nuova input[data-f="sku"]')) { el.select(); el.dataset.tuttoSel = '1'; } });
+  tb.addEventListener('mouseup', e => { const el = e.target; if (el.dataset && el.dataset.tuttoSel) { delete el.dataset.tuttoSel; if (el.selectionStart === 0 && el.selectionEnd === el.value.length) e.preventDefault(); } });
+  tb.addEventListener('keydown', e => {
+    const el = e.target; if (!el.matches || !el.matches('tr.riga-nuova input[data-f="sku"]') || !el.value) return;
+    const tutto = el.selectionStart === 0 && el.selectionEnd === el.value.length;
+    if (e.key === 'Delete' || (e.key === 'Backspace' && tutto)) { e.preventDefault(); el.value = ''; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
+  });
   // ⇊ copia il valore della cella su tutte le righe nuove (senza togliere il cursore dal campo)
   const ferma = e => { if (e.target.closest('.replica')) e.preventDefault(); };
   tb.addEventListener('pointerdown', ferma, true); tb.addEventListener('mousedown', ferma, true);
