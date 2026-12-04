@@ -927,6 +927,7 @@ function dataLunga() { return new Date().toLocaleDateString('it-IT', { weekday: 
 async function avvia() {
   if (!API()) return schermataConfig();
   caricaLogo();
+  faviconDimmerabile();
   store.del('rlv_token'); // toglie la sessione salvata dalle versioni precedenti
   if (S.token) {
     try {
@@ -962,6 +963,20 @@ async function logoRitagliato(src) {
   S.logoRit = [src, out]; return out;
 }
 function logoLoginRitaglia() { const im = $('#login-logo img'), src = S.logo; if (im && src) logoRitagliato(src).then(u => { if (S.logo === src && im.isConnected) im.src = u; }).catch(() => {}); }
+// icona della scheda del browser: il bordo si accende e si attenua piano (come il login e la pillola del profilo)
+function faviconDimmerabile() {
+  const link = document.querySelector('link[rel="icon"]');
+  if (!link || S.faviconAnim || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) return;
+  try {
+    const base = atob(link.href.split(',')[1]), N = 14, fotogrammi = [];
+    if (!base.includes('stroke-width="4"/>')) return;
+    for (let i = 0; i < N; i++) {
+      const o = (0.25 + 0.75 * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N))).toFixed(2);
+      fotogrammi.push('data:image/svg+xml;base64,' + btoa(base.replace('stroke-width="4"/>', `stroke-width="4" stroke-opacity="${o}"/>`)));
+    }
+    let k = 0; S.faviconAnim = setInterval(() => { link.href = fotogrammi[k = (k + 1) % N]; }, Math.round(2800 / N));
+  } catch (e) {}
+}
 async function schermataLogin() {
   const logoLogin = () => S.logo ? `<img src="${S.logoRit && S.logoRit[0] === S.logo ? S.logoRit[1] : S.logo}" alt="Logo">` : '';
   $('#app').innerHTML = `<div class="login"><div class="login-loghi"><img src="${LOGO_DIMAR}" alt="DiMar Group" class="login-dimar"><span class="login-logo" id="login-logo">${logoLogin()}</span></div><h1>LV_Richieste</h1>
