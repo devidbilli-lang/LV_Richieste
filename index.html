@@ -2898,6 +2898,7 @@ function vistaAnalytics() {
   S.filtri.da = S.filtri.da || {}; S.filtri.da.anno = annoSel();
   $('#vista').innerHTML = `<div class="filtri no-print">
       ${htmlAnno()}
+      <div class="pillole" title="Registro dello scarto del reparto Taglio: non entra nelle richieste"><button type="button" id="da-taglio" class="${S.filtri.da.vista === 'taglio' ? 'att' : ''}">✂ Scarto Taglio</button></div>
       <span class="sub" id="da-info"></span><span id="da-sel" class="da-sel"></span><div class="spazio" style="flex:1"></div>
       <button class="btn" onclick="impostaBorse()" title="Da dove si leggono le borse nette">Borse nette · NEXUS</button>
       <button class="btn" onclick="caricaAnalytics()">Aggiorna</button></div>
@@ -2915,6 +2916,7 @@ function vistaAnalytics() {
         <section class="da-pan"><div class="da-scroll" id="da-descr"></div></section>
       </div></div><div id="da-tip"></div>`;
   attivaAnno();
+  $('#da-taglio').addEventListener('click', e => { S.filtri.da.vista = S.filtri.da.vista === 'taglio' ? '' : 'taglio'; S.filtri.da.sel = {}; e.currentTarget.classList.toggle('att', S.filtri.da.vista === 'taglio'); caricaAnalytics(); });
   const tip = $('#da-tip');
   $('.da-tela').addEventListener('mousemove', e => {
     const t = e.target.closest('[data-tip]');
@@ -2950,7 +2952,7 @@ async function caricaAnalytics(tieni) {
   const pos = tieni ? ['#da-resp', '#da-mot', '#da-descr'].map(id => { const x = $(id); return x ? x.scrollTop : 0; }) : null;
   try {
     const sel = S.filtri.da.sel || {};
-    const d = await api('/api/analytics', { query: { anno: S.filtri.da.anno, f: nSelDa() ? JSON.stringify(sel) : '' } });
+    const d = await api('/api/analytics', { query: { anno: S.filtri.da.anno, vista: S.filtri.da.vista || '', f: nSelDa() ? JSON.stringify(sel) : '' } });
     if (!$('#da-resp')) return;
     S.cache.da = d;
     disegnaAnalytics();
@@ -2960,7 +2962,9 @@ async function caricaAnalytics(tieni) {
 function disegnaAnalytics() {
   const d = S.cache.da, t = d.totale || {}, borse = d.borse && d.borse.valore ? Number(d.borse.valore) : null;
   const totPz = d.responsabilita.reduce((a, x) => a + (Number(x.pz) || 0), 0), totEur = d.responsabilita.reduce((a, x) => a + (Number(x.eur) || 0), 0); // totali del riquadro Responsabilità
-  $('#da-info').textContent = Number(t.n) === 1 ? '1 riga' : `${fmtN(t.n || 0)} righe`; $('#da-info').title = 'Esclusi "Non Richiedere" e "Taglio Floriano"';
+  const righeTxt = Number(t.n) === 1 ? '1 riga' : `${fmtN(t.n || 0)} righe`;
+  if (d.vista === 'taglio') { $('#da-info').textContent = `Scarto Taglio · ${righeTxt} · ${fmt(t.min_taglio || 0, 0)} min di taglio`; $('#da-info').title = 'Solo il registro dello scarto del reparto Taglio (non entra nelle richieste)'; }
+  else { $('#da-info').textContent = righeTxt; $('#da-info').title = 'Esclusi "Non Richiedere", "Taglio Floriano" e lo scarto del reparto Taglio'; }
   const sel = S.filtri.da.sel || {};
   $('#da-sel').innerHTML = nSelDa() ? Object.entries(sel).map(([k, l]) => l.map(v => `<span class="da-chip" title="${esc(DA_DIM[k])}">${esc(DA_DIM[k])}: <b>${esc(v || (k === 'resp' ? DA_SENZA : '—'))}</b><button type="button" onclick="togliSelDa('${k}', ${esc(JSON.stringify(v))})" title="Togli">✕</button></span>`).join('')).join('')
     + `<a href="#" onclick="togliSelDa();return false">togli filtri</a>` : '<span class="sub da-sug">Clic su una voce per filtrare · Ctrl+clic per aggiungerne altre</span>';
@@ -4503,7 +4507,7 @@ async function delAna(id) {
    PROFILI (admin)
    ===================================================================== */
 const FASI_TXT = { R: 'Taglio', S: 'Preparazione', T: 'Tingitura', U: 'RMA' };
-const REGOLE = { prep: 'Preparazione (taglio+prep ×0,7)', ting: 'Tingitura (fino a tingitura ×0,7)', rma: 'RMA (tutte ×0,7)', tl: 'Team leader (tutte ×0,7 ×1,07)' };
+const REGOLE = { prep: 'Preparazione (taglio+prep ×0,7)', ting: 'Tingitura (fino a tingitura ×0,7)', rma: 'RMA (tutte ×0,7)', tl: 'Team leader (tutte ×0,7 ×1,07)', taglio: 'Taglio · registro scarto (solo taglio ×0,7, non va in Da elaborare)' };
 const CHIUS = { stato: 'Stato della richiesta', preparazione: 'Entrata in Preparazione', tingitura: 'Entrata in Tingitura', rma: 'Entrata in RMA' };
 async function vistaProfili() {
   $('#vista').innerHTML = '<div class="vuoto">Caricamento…</div>';
