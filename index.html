@@ -966,28 +966,22 @@ async function schermataLogin() {
   const logoLogin = () => S.logo ? `<img src="${S.logoRit && S.logoRit[0] === S.logo ? S.logoRit[1] : S.logo}" alt="Logo">` : '';
   $('#app').innerHTML = `<div class="login"><div class="login-loghi"><img src="${LOGO_DIMAR}" alt="DiMar Group" class="login-dimar"><span class="login-logo" id="login-logo">${logoLogin()}</span></div><h1>LV_Richieste</h1>
     <form id="f-login" onsubmit="event.preventDefault();entra()">
-      <label class="campo">Profilo<select id="l-nome"><option value="">Caricamento…</option></select></label>
-      <label class="campo" style="margin-top:10px">Password<div class="pw"><input id="l-pw" type="password" autocomplete="current-password">${occhio('l-pw')}</div></label>
+      <label class="campo">Password<div class="pw"><input id="l-pw" type="password" autocomplete="current-password" placeholder="La password del tuo reparto">${occhio('l-pw')}</div></label>
       <button class="btn prim" style="width:100%;margin-top:16px">Entra</button>
     </form>
     ${API_URL ? '' : `<p class="sub" style="margin-top:14px">Server: ${esc(API())} · <a href="#" onclick="store.del('rlv_api');avvia();return false">cambia</a></p>`}</div>`;
   logoLoginRitaglia();
-  try {
-    const { profili } = await api('/api/profili');
-    const ultimo = store.get('rlv_ultimo');
-    $('#l-nome').innerHTML = '<option value="">Scegli…</option>' + profili.map(p => `<option ${p.nome === ultimo ? 'selected' : ''}>${esc(p.nome)}</option>`).join('');
-    if (ultimo) $('#l-pw').focus();
-  } catch (e) { $('#l-nome').innerHTML = '<option value="">Server non raggiungibile</option>'; toast(e.message, 'err'); }
+  $('#l-pw').focus(); // si entra con la sola password: il profilo lo riconosce il server
   await caricaLogo();
   const ll = $('#login-logo'); if (ll) { ll.innerHTML = logoLogin(); logoLoginRitaglia(); }
 }
 async function entra() {
-  const nome = $('#l-nome').value, password = $('#l-pw').value;
-  if (!nome) return toast('Scegli il profilo', 'err');
+  const password = $('#l-pw').value;
+  if (!password) { $('#l-pw').focus(); return toast('Inserisci la password', 'err'); }
   try {
-    const r = await api('/api/login', { method: 'POST', body: { nome, password } });
+    const r = await api('/api/login', { method: 'POST', body: { password, ultimo: store.get('rlv_ultimo') || '' } });
     S.token = r.token; S.profilo = r.profilo;
-    store.set('rlv_ultimo', nome); // resta solo il profilo proposto nel login, non la sessione
+    store.set('rlv_ultimo', r.profilo.nome); // solo per riconoscere prima la password su questo dispositivo, non la sessione
     await caricaAnagrafiche();
     mostraApp();
   } catch (e) { toast(e.message, 'err'); }
