@@ -219,6 +219,11 @@ tr.riga-nuova td{position:relative}
 tr.riga-nuova td.c-auto{background:#e6e6e6!important;color:#555;font-style:normal}
 table.foglio td.c-tot,tr.riga-nuova td.c-auto.c-tot{color:#d00000;font-weight:600}
 table.foglio td.c-tot.tot-zero{background:#ffd2d2!important;color:#b00000;font-weight:800;box-shadow:inset 0 0 0 2px #ff4d4d}
+td.ce-attiva{padding:0!important;box-shadow:inset 0 0 0 2px #1a73e8;background:#fff!important}
+.ce-ed{width:100%;min-width:100%;box-sizing:border-box;border:0!important;border-radius:0!important;padding:6px 8px!important;font:inherit;background:#fff;outline:none;height:100%}
+#r-indietro{font-size:17px;font-weight:700;padding:2px 10px}
+#r-indietro:disabled{opacity:.35;cursor:default}
+#bn-box:empty{display:none!important}
 .chip-zero{border:1.5px solid #e00000;background:#fff0f0;color:#c00000;border-radius:999px;padding:3px 9px;font-weight:700;font-size:12.5px;cursor:pointer;white-space:nowrap}
 .chip-zero:hover{background:#ffe0e0}
 .chip-zero.lampo{animation:lampoZero .5s 4}
@@ -1245,7 +1250,7 @@ function opzioniSettimane(sel) { // le settimane dell'anno scelto: dalla settima
 function intervalloFiltro(f) { return f.sett ? intervalloSettimana(f.sett) : { dal: dalPeriodo(f.periodo), al: '' }; }
 function dalPeriodo(p) { return p === 'oggi' ? oggi() : p === '7' ? giorniFa(7) : p === '30' ? giorniFa(30) : ''; }
 function vistaFoglio() {
-  if (!S.nuoveCaricate || S.nuoveDi !== S.profilo.nome) { const x = caricaNuove(); S.nuove = x.righe; S.nuoveScheda = x.scheda; S.nuoveCaricate = true; S.nuoveDi = S.profilo.nome; }
+  if (!S.nuoveCaricate || S.nuoveDi !== S.profilo.nome) { const x = caricaNuove(); S.nuove = x.righe; S.nuoveScheda = x.scheda; S.nuoveCaricate = true; S.nuoveDi = S.profilo.nome; S.nuoveUltimo = JSON.stringify(S.nuove); S.storia = []; }
   const f = S.filtri.righe || (S.filtri.righe = { periodo: '30', dal: giorniFa(30), al: '', stato: '', scheda: '', q: '', numero: '', ord: 'data', dir: 'desc' });
   if (!f.periodo) f.periodo = '30';
   if (!isMag()) { f.stato = ''; f.stagione = []; } // profili di linea: solo Cerca, Settimana e periodo (nessun filtro nascosto attivo)
@@ -1262,13 +1267,15 @@ function vistaFoglio() {
       ${isMag() ? '<button type="button" id="r-zero" class="chip-zero nascosto" onclick="vaiZero()" title="Righe con Totale 0 €: clic per andare alla prossima"></button>' : ''}
       <span class="sub" id="r-info"></span>
       <div class="spazio" style="flex:1"></div>
-      <button class="icona" onclick="esportaRighe()" title="Esporta CSV">⤓ CSV</button>
+      <button class="icona" id="r-indietro" onclick="annullaUltimo()" disabled title="Niente da annullare" aria-label="Torna al passaggio precedente">↶</button>
+      ${isMag() ? '<button class="icona" onclick="esportaRighe()" title="Esporta CSV (Excel)" aria-label="Esporta CSV">⤓</button>' : ''}
       <span id="bn-box" style="margin-left:auto;display:flex;align-items:center;gap:10px"></span>
     </div>
     ${testataFoglio()}
     <div id="r-tab"></div>
     <button class="fab no-print" id="f-fab" title="Aggiungi riga · trascinalo per spostarlo" aria-label="Aggiungi riga">+ Aggiungi</button>`;
   rendiMobile($('#f-fab'));
+  aggiornaIndietro();
   attivaAnno();
   let t;
   $('#r-q').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => cercaRighe(), 350); });
@@ -1370,8 +1377,105 @@ function cellaFoglio(r, k) {
     default: return esc(r[k] ?? '');
   }
 }
+/* --- Inserimento come Google Fogli: doppio clic su una cella di una riga salvata = si modifica solo quel valore.
+   Invio (o clic fuori) salva quella cella, Esc annulla; Canc svuota una cella facoltativa scelta con un clic.
+   ↶ (o Ctrl+Z fuori dalle caselle) torna al passaggio precedente: righe salvate e righe nuove --- */
+const CEL_CAMPI = { data: 'data', bollettino: 'testo', conceria: 'scelta', team_leader: 'lista:dl-operatori', componente: 'scelta', pz_ko: 'numero',
+  motivazione: 'lista:dl-motivazioni', operatore: 'lista:dl-operatori', note: 'testo', numero: 'testo' };
+const CE_FACOLTATIVI = ['bollettino', 'conceria', 'team_leader', 'operatore', 'note', 'numero'];
+const CE_NOMI = { data: 'Data', bollettino: 'Bollettino', conceria: 'Conceria', team_leader: 'Team leader', componente: 'Componente', pz_ko: 'Pz KO', motivazione: 'Motivazione', operatore: 'Operatore', note: 'Note', numero: 'Codice richiesta' };
+let CE = null;
+const ceModificabile = (r, k) => !!r && puoModificare(r) && !!CEL_CAMPI[k] && (k !== 'numero' || isMag());
+function dblCella(e, i) {
+  const r = S.cache.righe[i], td = e.target.closest('td[data-k]'), k = td && td.dataset.k;
+  if (!td || !ceModificabile(r, k)) return apriRiga(i); // articolo, collezione, colonne calcolate, righe di altri reparti: la finestra della riga
+  e.preventDefault(); const s = window.getSelection(); if (s) s.removeAllRanges();
+  editaCella(td, r, k);
+}
+function editaCella(td, r, k) {
+  ceChiudi(); if (typeof rsPulisci === 'function') rsPulisci();
+  const tipo = CEL_CAMPI[k], v = r[k] ?? '';
+  let html;
+  if (k === 'conceria') html = `<select class="ce-ed">${opzioni(S.ana.concerie, v)}</select>`;
+  else if (k === 'componente') html = `<select class="ce-ed">${opzioniComponenti(r.sku || pfDa(r.componente), v)}</select>`;
+  else if (tipo.startsWith('lista:')) html = `<input class="ce-ed" data-lista="${tipo.slice(6)}" autocomplete="off" value="${esc(v)}">`;
+  else if (tipo === 'data') html = `<input class="ce-ed" type="date" value="${esc(v)}" max="${giorniFa(-7)}">`;
+  else if (tipo === 'numero') html = `<input class="ce-ed" type="number" min="0" step="1" value="${esc(v)}">`;
+  else html = `<input class="ce-ed" value="${esc(v)}" autocomplete="off">`;
+  const larg = td.getBoundingClientRect().width;
+  CE = { td, r, k, prima: td.innerHTML, vecchio: v };
+  td.classList.add('ce-attiva'); td.style.minWidth = Math.round(larg) + 'px'; td.innerHTML = html;
+  const el = CE.el = td.querySelector('.ce-ed');
+  el.addEventListener('keydown', e => {
+    if (MR && MR.el === el) return; // il menu con la ricerca usa già Invio ed Esc
+    if (e.key === 'Enter') { e.preventDefault(); ceSalva(); }
+    else if (e.key === 'Escape') { e.preventDefault(); ceChiudi(); }
+  });
+  el.addEventListener('change', () => { if (el.tagName === 'SELECT' || el.dataset.lista) ceSalva(); });
+  el.addEventListener('blur', () => setTimeout(() => { // clic fuori: si salva (se il menu con la ricerca è aperto per questa cella, si aspetta)
+    if (!CE || CE.el !== el || CE.salva || (MR && MR.el === el) || document.activeElement === el) return;
+    if (el.tagName === 'SELECT' && MR) return;
+    ceSalva();
+  }, 120));
+  el.focus({ preventScroll: true });
+  if (el.select && el.type !== 'date' && el.type !== 'number') el.select();
+  if (el.tagName === 'SELECT' || el.dataset.lista) mrApri(el, '');
+}
+function ceChiudi() {
+  if (!CE) return; const { td, prima } = CE; CE = null;
+  if (MR) mrChiudi(); td.classList.remove('ce-attiva'); td.style.minWidth = ''; td.innerHTML = prima;
+}
+async function ceSalva() {
+  if (!CE || CE.salva) return; const c = CE, { el, r, k } = c;
+  let v = String(el.value ?? '').trim();
+  if (v === String(c.vecchio ?? '').trim()) return ceChiudi();
+  if (k === 'pz_ko' && !(Number(v) > 0 && Number.isInteger(Number(v)))) { toast('Pz KO: un numero intero maggiore di 0', 'err'); el.focus(); return; }
+  if (!v && !CE_FACOLTATIVI.includes(k)) { toast(`${CE_NOMI[k]} è obbligatorio`, 'err'); el.focus(); return; }
+  c.salva = true; el.disabled = true;
+  try {
+    await api('/api/righe/' + r.id, { method: 'PUT', body: { [k]: k === 'pz_ko' ? Number(v) : v } });
+    segnaStoria({ tipo: 'riga', id: r.id, prima: { [k]: c.vecchio ?? '' }, cosa: CE_NOMI[k] });
+    CE = null; S.tornaRiga = r.id; S.zeroCheck = { dopo: Infinity, ids: [r.id], t: Date.now() };
+    toast(`${CE_NOMI[k]} salvato`, 'ok'); ricaricaVista();
+  } catch (e) { c.salva = false; el.disabled = false; el.focus(); toast(e.message, 'err'); }
+}
+async function svuotaCella(td) { // Canc su una cella scelta con un clic: si svuota solo quella (i campi obbligatori si cambiano col doppio clic)
+  const tr = td.closest('tr[data-rid]'), r = tr && S.cache.righe.find(x => x.id === Number(tr.dataset.rid)), k = td.dataset.k;
+  if (!ceModificabile(r, k)) return;
+  if (!CE_FACOLTATIVI.includes(k)) return toast(`${CE_NOMI[k]} è obbligatorio: doppio clic sulla cella per cambiarlo`, 'err');
+  if (!String(r[k] ?? '').trim()) return;
+  try {
+    await api('/api/righe/' + r.id, { method: 'PUT', body: { [k]: '' } });
+    segnaStoria({ tipo: 'riga', id: r.id, prima: { [k]: r[k] }, cosa: CE_NOMI[k] }); S.tornaRiga = r.id;
+    toast(`${CE_NOMI[k]} svuotato · ↶ per tornare indietro`, 'ok'); ricaricaVista();
+  } catch (e) { toast(e.message, 'err'); }
+}
+// passaggi precedenti (al massimo 50): { tipo: 'riga', id, prima } oppure { tipo: 'nuove', stato }
+function segnaStoria(x) { S.storia = [...(S.storia || []).slice(-49), x]; aggiornaIndietro(); }
+function aggiornaIndietro() { const b = $('#r-indietro'), n = (S.storia || []).length; if (b) { b.disabled = !n; b.title = n ? `Torna al passaggio precedente (Ctrl+Z) · ${n} ${n === 1 ? 'passaggio' : 'passaggi'}` : 'Niente da annullare'; } }
+async function annullaUltimo() {
+  if (CE) return ceChiudi();
+  const x = (S.storia || []).pop(); aggiornaIndietro();
+  if (!x) return toast('Niente da annullare', 'err');
+  if (x.tipo === 'nuove') {
+    S.nuove = JSON.parse(x.stato); S.nuoveUltimo = x.stato; salvaNuoveLocale(false);
+    ridisegnaNuoveFermo(); aggiornaBarraNuove(); return toast('Tornato al passaggio precedente', 'ok');
+  }
+  try {
+    await api('/api/righe/' + x.id, { method: 'PUT', body: x.prima });
+    S.tornaRiga = x.id; toast(`Annullata la modifica${x.cosa ? ' di ' + x.cosa : ''}`, 'ok'); ricaricaVista();
+  } catch (e) { S.storia.push(x); aggiornaIndietro(); toast(e.message, 'err'); }
+}
+document.addEventListener('keydown', e => {
+  if (S.vista !== 'foglio' || $('#velo') || $('#pannello:not([hidden]) .fr')) return;
+  const dentro = e.target.closest && e.target.closest('input, textarea, select, [contenteditable]');
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z' && !dentro) { e.preventDefault(); annullaUltimo(); return; }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && !dentro && typeof RS !== 'undefined' && RS && !RS.extra) {
+    const celle = rsCelle(); if (celle.length === 1) { e.preventDefault(); svuotaCella(celle[0].td); }
+  }
+});
 function rigaHtml(r, i, cols, extra = '') {
-  return `<tr ${extra} data-rid="${r.id}" ondblclick="apriRiga(${i})"><td class="c-selr no-print">${puoModificare(r) ? `<input type="checkbox" data-selr="${r.id}" ${selRighe().r.has(r.id) ? 'checked' : ''} title="Seleziona (Maiusc+clic: tutte quelle in mezzo)">` : ''}<button type="button" class="icona mat-r" onclick="apriRiga(${i})" title="Apri / modifica la riga">✎</button></td>${cols.map(c => `<td data-k="${c[0]}" class="${c[2] === 'n' ? 'n ' : ''}${classeCella(c[0], r)}"${c[0] === 'note' && r.note ? ` title="${esc(r.note)}"` : ''}>${cellaFoglio(r, c[0])}</td>`).join('')}
+  return `<tr ${extra} data-rid="${r.id}" ondblclick="dblCella(event, ${i})"><td class="c-selr no-print">${puoModificare(r) ? `<input type="checkbox" data-selr="${r.id}" ${selRighe().r.has(r.id) ? 'checked' : ''} title="Seleziona (Maiusc+clic: tutte quelle in mezzo)">` : ''}<button type="button" class="icona mat-r" onclick="apriRiga(${i})" title="Apri / modifica la riga">✎</button></td>${cols.map(c => `<td data-k="${c[0]}" class="${c[2] === 'n' ? 'n ' : ''}${classeCella(c[0], r)}"${c[0] === 'note' && r.note ? ` title="${esc(r.note)}"` : ''}>${cellaFoglio(r, c[0])}</td>`).join('')}
     <td style="white-space:nowrap"><button class="icona" title="Apri / modifica" onclick="apriRiga(${i})">✎</button></td></tr>`;
 }
 
@@ -1382,7 +1486,11 @@ function caricaNuove() {
   try { const x = JSON.parse(store.get(chiaveNuove()) || 'null'); if (x && Array.isArray(x.righe)) return x; } catch (e) {}
   return { scheda: '', righe: [] };
 }
-function salvaNuoveLocale() { store.set(chiaveNuove(), JSON.stringify({ scheda: S.nuoveScheda, righe: S.nuove })); }
+function salvaNuoveLocale(passo = true) { // passo: la modifica è un passaggio che ↶ può annullare
+  const ora = JSON.stringify(S.nuove);
+  if (passo) { if (S.nuoveUltimo !== undefined && S.nuoveUltimo !== ora) segnaStoria({ tipo: 'nuove', stato: S.nuoveUltimo }); S.nuoveUltimo = ora; }
+  store.set(chiaveNuove(), JSON.stringify({ scheda: S.nuoveScheda, righe: S.nuove }));
+}
 function compNuova(n) { return (S.compPerPf.get(n.sku) || []).find(c => c.chiave === n.componente); }
 function pseudoRiga(n) { const c = compNuova(n); return { ...n, tm: c ? c.tm : null, stato_calc: n.stato_elab === 'Non Richiedere' ? 'Non richiedere' : 'Da elaborare' }; }
 const REPARTI_ESTERNI = ['4m', 'dsg', 'giovannini']; // fuori dall'operatore obbligatorio (vale solo per i reparti interni)
@@ -1823,7 +1931,7 @@ async function ricalcolaSelRighe() {
 
 /* --- menu con ricerca (Inserimento: Componente e Motivazione, anche nella finestra della riga): si scrive per cercare,
    frecce + Invio (o clic) per scegliere, Esc per chiudere --- */
-const MR_SEL = 'tr.riga-nuova select[data-f="componente"], tr.riga-nuova input[data-f="motivazione"], tr.riga-nuova input[data-f="operatore"], tr.riga-nuova input[data-f="team_leader"], tr.riga-nuova select[data-f="conceria"], tr.riga-nuova select[data-f="materiale"], '
+const MR_SEL = 'td select.ce-ed, td input.ce-ed[data-lista], tr.riga-nuova select[data-f="componente"], tr.riga-nuova input[data-f="motivazione"], tr.riga-nuova input[data-f="operatore"], tr.riga-nuova input[data-f="team_leader"], tr.riga-nuova select[data-f="conceria"], tr.riga-nuova select[data-f="materiale"], '
   + '#e-comp, #e-mot, #e-op, #e-tl, #e-conc, #e-mat, #el-art, #mm-mot, #velo [data-mm="operatore"], #velo [data-mm="team_leader"], #velo [data-mm="conceria"], #velo [data-mm="materiale"]'; // menu con la ricerca
 let MR = null;
 const mrNorm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -2020,7 +2128,7 @@ function eventiNuove() {
     const n = S.nuove[Number(tr.dataset.n)];
     el.classList.remove('errato'); adattaCasella(el);
     if (f === 'sku') {
-      if (e.type === 'input' && !S.compPerPf.has(codiceDaArt(el.value))) { n.sku = codiceDaArt(el.value); salvaNuoveLocale(); return; }
+      if (e.type === 'input' && !S.compPerPf.has(codiceDaArt(el.value))) { n.sku = codiceDaArt(el.value); salvaNuoveLocale(false); return; }
       const cod = codiceDaArt(el.value); n.sku = cod; el.value = cod;
       if (!String(n.componente || '').startsWith(cod + '-')) n.componente = '';
       const td = $('td[data-k="componente"]', tr); td.innerHTML = cellaNuova(n, 'componente');
@@ -2028,7 +2136,7 @@ function eventiNuove() {
       // si resta sul campo appena compilato: niente salto automatico al Componente (la barra non scorre da sola)
     } else n[f] = el.value;
     aggiornaCelleNuova(tr, n);
-    salvaNuoveLocale(); aggiornaBarraNuove();
+    salvaNuoveLocale(e.type === 'change'); aggiornaBarraNuove();
   };
   tb.addEventListener('input', agg); tb.addEventListener('change', agg);
   // ⇊ copia il valore della cella su tutte le righe nuove (senza togliere il cursore dal campo)
@@ -2131,11 +2239,11 @@ async function salvaNuove() {
     for (let i = 0; i < righe.length; i += 80) salvate += (await api('/api/righe', { method: 'POST', body: { scheda: S.nuoveScheda, righe: righe.slice(i, i + 80) } })).salvate;
     const u = S.nuove[S.nuove.length - 1];
     S.ultimi = { data: u.data, bollettino: u.bollettino, conceria: u.conceria, team_leader: u.team_leader, sku: u.sku, stato_elab: u.stato_elab };
-    S.nuove = []; salvaNuoveLocale();
+    S.nuove = []; salvaNuoveLocale(false); S.nuoveUltimo = JSON.stringify(S.nuove); S.storia = (S.storia || []).filter(x => x.tipo !== 'nuove'); aggiornaIndietro(); // salvate: non si torna più alle righe nuove
     toast(salvate === 1 ? 'Riga salvata' : `Salvate ${fmtN(salvate)} righe`, 'ok');
     cercaRighe(); if (isMag()) aggiornaContaElabora();
   } catch (e) {
-    if (salvate) { S.nuove = S.nuove.slice(salvate); salvaNuoveLocale(); cercaRighe(); }
+    if (salvate) { S.nuove = S.nuove.slice(salvate); salvaNuoveLocale(false); S.nuoveUltimo = JSON.stringify(S.nuove); S.storia = (S.storia || []).filter(x => x.tipo !== 'nuove'); aggiornaIndietro(); cercaRighe(); }
     toast((salvate ? `Salvate ${fmtN(salvate)} righe, le altre no:\n` : '') + e.message, 'err');
   } finally { b.disabled = false; }
 }
@@ -2349,7 +2457,10 @@ async function salvaForm(id, altra) {
   try {
     if (id) {
       if ($('#e-numero')) b.numero = $('#e-numero').value.trim();
+      const r0 = S.cache.righe.find(x => x.id === id), prima = {};
+      if (r0) for (const k of Object.keys(b)) if (k !== 'preparazione' && String(r0[k] ?? '') !== String(b[k] ?? '')) prima[k] = r0[k] ?? '';
       const r = await api('/api/righe/' + id, { method: 'PUT', body: b });
+      if (Object.keys(prima).length) segnaStoria({ tipo: 'riga', id, prima, cosa: 'della riga' });
       S.zeroCheck = { dopo: Infinity, ids: [id], t: Date.now() };
       S.tornaRiga = id; // al ricaricamento si riparte dalla riga modificata
       chiudiForm(); toast(r.ricalcolata ? 'Riga salvata e ricalcolata' : 'Riga salvata', 'ok');
@@ -2382,6 +2493,7 @@ function ricaricaVista() {
   if (isMag()) aggiornaContaElabora();
 }
 async function esportaRighe() {
+  if (!isMag()) return; // le linee non scaricano il foglio
   const f = S.filtri.righe;
   toast('Preparo il file…');
   try {
