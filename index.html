@@ -1496,13 +1496,14 @@ function salvaNuoveLocale(passo = true) { // passo: la modifica è un passaggio 
 }
 function compNuova(n) { return (S.compPerPf.get(n.sku) || []).find(c => c.chiave === n.componente); }
 function pseudoRiga(n) { const c = compNuova(n); return { ...n, tm: c ? c.tm : null, stato_calc: n.stato_elab === 'Non Richiedere' ? 'Non richiedere' : 'Da elaborare' }; }
-const REPARTI_ESTERNI = ['4m', 'dsg', 'giovannini']; // fuori dall'operatore obbligatorio (vale solo per i reparti interni)
+const REPARTI_ESTERNI = ['4m', 'dsg', 'giovannini', 'mazzei', 'flacca']; // fuori dall'operatore obbligatorio (anche Giuseppe Mazzei e Angelo Flacca: basta il cognome nel nome del profilo)
+const repartoEsterno = nome => { const nm = String(nome || '').trim().toLowerCase(); return REPARTI_ESTERNI.some(x => nm === x || nm.split(/\s+/).includes(x)); };
 // area di un reparto: preparazioni, Tingitura e RMA come in Responsabilità (regola chiusura del profilo); le linee sono Assemblaggio
 function areaReparto(nome) {
   const p = ((S.ana && S.ana.schede) || []).find(x => x.nome === nome) || (S.profilo && S.profilo.nome === nome ? S.profilo : null);
   if (!p) return '';
   const nm = String(p.nome || '').trim();
-  if (REPARTI_ESTERNI.includes(nm.toLowerCase())) return ''; // reparti esterni: operatore mai obbligatorio
+  if (repartoEsterno(nm)) return ''; // reparti esterni (e Mazzei, Flacca): operatore mai obbligatorio
   if (/^rma$/i.test(nm)) return 'RMA';
   if (/tingitura/i.test(nm)) return 'Tingitura';
   return ({ preparazione: 'Preparazione', tingitura: 'Tingitura', rma: 'RMA' })[p.chiusura] || 'Assemblaggio';
@@ -3391,7 +3392,7 @@ function caricaSfondo(file) {
 /* =====================================================================
    RESPONSABILITÀ: Pz KO da tutti i fogli con responsabilità Preparazione / Tingitura / RMA
    ===================================================================== */
-const respSenzaOp = () => !isAdmin() && S.profilo && REPARTI_ESTERNI.includes(String(S.profilo.nome || '').trim().toLowerCase()); // Dsg, Giovannini: niente operatore nel riepilogo
+const respSenzaOp = () => !isAdmin() && S.profilo && repartoEsterno(S.profilo.nome); // Dsg, Giovannini: niente operatore nel riepilogo
 function vistaResponsabilita() {
   const f = S.filtri.resp || (S.filtri.resp = { resp: RESPONSABILITA[0], periodo: '30', q: '', senzaOp: false });
   const resp = isAdmin() ? f.resp : respProfilo(), noOp = respSenzaOp();
