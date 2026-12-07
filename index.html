@@ -431,6 +431,9 @@ body.con-pannello main{padding-bottom:52vh}
 .av-filtro{border:0;background:transparent;color:#a0a0a0;cursor:pointer;padding:3px;margin-left:4px;border-radius:4px;line-height:0;vertical-align:middle}
 .av-filtro:hover{background:rgba(0,0,0,.08);color:#333}
 .av-filtro.on{background:#111;color:#fff}
+tr.cf-nascosta{display:none!important}
+.cf-btn{margin-left:2px;padding:2px}
+.cf-conta a{margin-left:4px}
 #av-tab tr[hidden]{display:none!important}
 .pop.pop-filtro{width:290px;font-style:normal}
 .pop-filtro .pf-cerca{width:100%;margin-bottom:6px;padding:6px 10px;border:1px solid var(--bordo);border-radius:8px;font-size:13px}
@@ -1706,7 +1709,7 @@ let XS = null, xTrascina = false, xRiempi = null, xManiglia = null;
 const xCampo = td => td && td.querySelector('input[data-f], select[data-f], textarea[data-f]');
 const xOk = td => { if (td && td.dataset && td.dataset.k && td.closest('#an-tab')) return td.dataset.ed === '1'; const el = xCampo(td); return !!el && !el.disabled && !el.readOnly && el.type !== 'checkbox'; };
 const xGriglia = td => { const tr = td && td.closest('tr'); return tr ? GRIGLIE.find(g => tr.matches(g.righeSel)) : null; };
-const xRighe = g => $$(g.righeSel);
+const xRighe = g => $$(g.righeSel).filter(tr => !tr.classList.contains('cf-nascosta')); // righe nascoste dal filtro: fuori dalla griglia
 const xColonne = tr => [...tr.cells].filter(xOk).map(td => td.cellIndex); // solo le celle che si scrivono a mano
 function xInt() { const s = XS; return s && { r0: Math.min(s.r0, s.r1), r1: Math.max(s.r0, s.r1), c0: Math.min(s.c0, s.c1), c1: Math.max(s.c0, s.c1) }; }
 const xNorm = s => ({ r0: Math.min(s.r0, s.r1), r1: Math.max(s.r0, s.r1), c0: Math.min(s.c0, s.c1), c1: Math.max(s.c0, s.c1) });
@@ -1906,7 +1909,7 @@ function eventiSelRighe() {
   const tab = $('#r-tab table'); if (!tab) return;
   let ultimo = null;
   tab.addEventListener('click', e => {
-    const tutte = () => $$('#r-tab input[data-selr], #r-tab input[data-seln]');
+    const tutte = () => $$('#r-tab input[data-selr], #r-tab input[data-seln]').filter(x => !x.closest('tr.cf-nascosta')); // solo le righe visibili (filtri)
     if (e.target.id === 'r-tutte') { tutte().forEach(x => segnaSel(x, e.target.checked)); return aggiornaSelRighe(); }
     const cb = e.target.closest('input[data-selr], input[data-seln]'); if (!cb) return;
     const l = tutte(), a = ultimo ? l.findIndex(x => chiaveSel(x) === ultimo) : -1, b = l.indexOf(cb);
@@ -2954,6 +2957,106 @@ function popFiltroAv(ev, c) {
   q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applica(); } else if (e.key === 'Escape') chiudiPop(); });
   aggTutti(); q.focus({ preventScroll: true });
 }
+/* --- Filtri sulle intestazioni di colonna (come Excel) in tutte le tabelle: ogni intestazione ha il suo imbuto.
+   Si filtrano le righe presenti nella tabella; le righe nuove e la riga in modifica restano sempre visibili.
+   Le righe nascoste dal filtro escono anche dalla selezione (Elimina / Modifica non le toccano) --- */
+const CF_NO = '#av-tab table, .el-det-tab, .tab-ce, #velo table, #pop table, #pannello table, .no-cf'; // Avanzamento ha già i suoi filtri
+const CF_INFO = { 'r-tab': '#r-info', 'el-tab': '#el-info', 'an-tab': '#an-info' }; // dove scrivere «filtro: x di y»
+function cfNome(th) {
+  const c = th.cloneNode(true); c.querySelectorAll('.freccia, .cf-btn, .av-filtro, input, select, button').forEach(x => x.remove());
+  c.querySelectorAll('br').forEach(b => b.replaceWith(' '));
+  return c.textContent.replace(/[▲▼▾▴]/g, '').replace(/\s+/g, ' ').trim();
+}
+const cfDato = (tr, n) => tr.cells.length === n && !tr.classList.contains('riga-nuova') && ![...tr.cells].some(td => td.colSpan > 1);
+function cfPrepara(tab) {
+  const h = tab.tHead && tab.tHead.rows[tab.tHead.rows.length - 1];
+  tab._cf = { cols: [] }; if (!h || !tab.tBodies.length) return;
+  let pos = 0; const cols = [];
+  for (const th of h.cells) { const sp = th.colSpan || 1; if (sp === 1 && !th.querySelector('input[type=checkbox]') && !th.classList.contains('no-cf')) { const nome = cfNome(th); if (nome) cols.push([pos, nome, th]); } pos += sp; }
+  const box = tab.closest('[id]'), id = tab.id || (box && box.id) || '';
+  tab._cf = { key: (S.vista || '') + '|' + id + '|' + cols.map(x => x[1]).join(','), id, cols, nTot: pos };
+  if (!cols.length || ![...tab.tBodies].some(tb => [...tb.rows].some(tr => cfDato(tr, pos)))) { tab._cf.cols = []; return; }
+  cols.forEach(([p, , th]) => { th.insertAdjacentHTML('beforeend', `<button type="button" class="av-filtro cf-btn no-print" data-c="${p}" title="Filtra la colonna">${ICONA_FILTRO}</button>`); });
+  cfApplica(tab);
+}
+function cfPassa(f, tr, cols, salta) {
+  for (const [c, nome] of cols) { const x = nome !== salta && f[nome]; if (!x) continue; const v = avValore(tr.cells[c]); if (x.in ? !x.in.includes(v) : x.out.includes(v)) return false; }
+  return true;
+}
+function cfApplica(tab) {
+  const d = tab._cf; if (!d || !d.cols.length) return;
+  const f = (S.cf || {})[d.key] || {}, att = d.cols.filter(x => f[x[1]]).length;
+  d.cols.forEach(([, nome, th]) => { const b = th.querySelector('.cf-btn'); if (b && b.classList.contains('on') !== !!f[nome]) { b.classList.toggle('on', !!f[nome]); b.title = f[nome] ? 'Filtro attivo: clicca per cambiarlo' : 'Filtra la colonna'; } });
+  let vis = 0, tot = 0, prec = null;
+  for (const tb of tab.tBodies) for (const tr of tb.rows) {
+    if (cfDato(tr, d.nTot)) { tot++; const ok = !att || cfPassa(f, tr, d.cols); if (tr.classList.contains('cf-nascosta') === ok) tr.classList.toggle('cf-nascosta', !ok); if (ok) vis++; prec = tr; }
+    else if (tr.classList.contains('el-det')) tr.classList.toggle('cf-nascosta', !!prec && prec.classList.contains('cf-nascosta')); // dettaglio del gruppo: segue il suo gruppo
+  }
+  if (att) { // le righe nascoste escono dalla selezione
+    let k = 0; tab.querySelectorAll('tr.cf-nascosta input[data-selr]:checked, tr.cf-nascosta input[data-seln]:checked').forEach(cb => { segnaSel(cb, false); k++; }); if (k) aggiornaSelRighe();
+    if (d.id === 'an-tab') { let j = 0; tab.querySelectorAll('tr.cf-nascosta input[data-sel]:checked').forEach(cb => { cb.checked = false; S.selAna.delete(Number(cb.dataset.sel)); j++; }); if (j) aggiornaSelAna(); }
+  }
+  if (att && d.id === 'r-tab') setTimeout(provaAltreRighe, 60); // Inserimento Dati: con il filtro si caricano anche le altre righe del periodo
+  const info = CF_INFO[d.id] && $(CF_INFO[d.id]);
+  if (info) {
+    let sp = info.querySelector('.cf-conta'); const v = att ? `${vis}/${tot}/${att}` : '';
+    if (!v) { if (sp) sp.remove(); }
+    else if (!sp || sp.dataset.v !== v) {
+      if (!sp) { info.insertAdjacentHTML('beforeend', '<span class="cf-conta"></span>'); sp = info.querySelector('.cf-conta'); }
+      sp.dataset.v = v; sp.dataset.key = d.key;
+      sp.innerHTML = ` · <b>filtro: ${fmtN(vis)} di ${fmtN(tot)}</b> <a href="#" onclick="cfTogli(this.parentElement.dataset.key);return false">togli ${att === 1 ? 'il filtro' : 'i ' + att + ' filtri'}</a>`;
+    }
+  }
+}
+function cfTogli(key) { if (S.cf) delete S.cf[key]; $$('table').forEach(t => { if (t._cf && t._cf.key === key) cfApplica(t); }); }
+function cfPop(btn) {
+  const tab = btn.closest('table'), d = tab && tab._cf, c = Number(btn.dataset.c), col = d && d.cols.find(x => x[0] === c); if (!col) return;
+  const p0 = $('#pop'); if (p0 && p0.dataset.cf === d.key + '#' + c) return chiudiPop(); // stesso imbuto: chiude
+  S.cf = S.cf || {}; const nome = col[1], f = S.cf[d.key] || {};
+  const conta = new Map(); // valori della colonna tra le righe che passano gli altri filtri
+  for (const tb of tab.tBodies) for (const tr of tb.rows) { if (!cfDato(tr, d.nTot) || !cfPassa(f, tr, d.cols, nome)) continue; const v = avValore(tr.cells[c]); conta.set(v, (conta.get(v) || 0) + 1); }
+  const x = f[nome], sel = v => !x || (x.in ? x.in.includes(v) : !x.out.includes(v));
+  const voci = [...conta.keys()].sort(avOrdina);
+  chiudiPop();
+  const b = btn.getBoundingClientRect(), p = document.createElement('div');
+  p.className = 'pop pop-filtro no-print'; p.id = 'pop'; p.dataset.cf = d.key + '#' + c;
+  p.style.top = (window.scrollY + b.bottom + 6) + 'px';
+  p.style.left = Math.max(8, Math.min(window.scrollX + b.left - 130, window.scrollX + innerWidth - 300)) + 'px';
+  p.innerHTML = `<h4>Filtro · ${esc(nome)}</h4><input class="pf-cerca" placeholder="Cerca…" autocomplete="off">
+    <label class="pf-voce pf-tutti"><input type="checkbox"><b>Seleziona tutto</b></label>
+    <div class="pf-lista">${voci.map(v => `<label class="pf-voce"><input type="checkbox" value="${esc(v)}" ${sel(v) ? 'checked' : ''}><span>${v === '' ? '<i>(Vuote)</i>' : esc(v)}</span><small>${fmtN(conta.get(v))}</small></label>`).join('') || '<div class="sub" style="padding:6px">Nessun valore</div>'}</div>
+    <div class="riga-flex" style="margin-top:10px;justify-content:space-between;flex-wrap:nowrap">${x ? '<button class="btn picc" type="button" data-a="togli">Togli filtro</button>' : '<button class="btn picc" type="button" data-a="annulla">Annulla</button>'}<button class="btn prim picc" type="button" data-a="ok">OK</button></div>`;
+  document.body.appendChild(p);
+  const q = p.querySelector('.pf-cerca'), tutti = p.querySelector('.pf-tutti input'), visibili = () => [...p.querySelectorAll('.pf-lista .pf-voce')].filter(l => !l.hidden);
+  const aggTutti = () => { const v = visibili(), n = v.filter(l => l.querySelector('input').checked).length; tutti.checked = v.length > 0 && n === v.length; tutti.indeterminate = n > 0 && n < v.length; };
+  q.addEventListener('input', () => { const t = q.value.trim().toLowerCase(); p.querySelectorAll('.pf-lista .pf-voce').forEach(l => { l.hidden = !!t && !l.querySelector('span').textContent.toLowerCase().includes(t); }); aggTutti(); });
+  tutti.addEventListener('change', () => visibili().forEach(l => { l.querySelector('input').checked = tutti.checked; }));
+  p.querySelector('.pf-lista').addEventListener('change', aggTutti);
+  const fine = () => { chiudiPop(); if (!Object.keys(f).length) delete S.cf[d.key]; else S.cf[d.key] = f; $$('table').forEach(t => { if (t._cf && t._cf.key === d.key) cfApplica(t); }); };
+  const applica = () => {
+    const cerca = q.value.trim(), scelti = visibili().filter(l => l.querySelector('input').checked).map(l => l.querySelector('input').value);
+    if (!scelti.length) return toast('Spunta almeno un valore', 'err');
+    if (cerca) f[nome] = { in: scelti }; // con la ricerca: solo i valori trovati e spuntati, come in Excel
+    else { const tolti = voci.filter(k => !scelti.includes(k)); if (!tolti.length) delete f[nome]; else f[nome] = scelti.length <= tolti.length ? { in: scelti } : { out: tolti }; }
+    fine();
+  };
+  p.querySelector('[data-a="ok"]').addEventListener('click', applica);
+  const an = p.querySelector('[data-a="annulla"]'); if (an) an.addEventListener('click', chiudiPop);
+  const tg = p.querySelector('[data-a="togli"]'); if (tg) tg.addEventListener('click', () => { delete f[nome]; fine(); });
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applica(); } else if (e.key === 'Escape') chiudiPop(); });
+  aggTutti(); q.focus({ preventScroll: true });
+}
+// l'imbuto non fa partire l'ordinamento della colonna
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.cf-btn'); if (!b) return; e.stopPropagation(); e.preventDefault(); cfPop(b); }, true);
+let cfRaf = 0;
+function cfScan() {
+  cfRaf = 0;
+  for (const tab of document.querySelectorAll('table')) {
+    if (tab.matches(CF_NO)) continue;
+    if (!tab._cf) cfPrepara(tab); else if (tab._cf.cols.length && S.cf && S.cf[tab._cf.key]) cfApplica(tab);
+  }
+}
+new MutationObserver(() => { if (!cfRaf) cfRaf = requestAnimationFrame(cfScan); }).observe(document.body, { childList: true, subtree: true });
 function disegnaAvanzamentoBase() {
   if (!$('#av-tab')) return;
   const L = S.cache.rich, acc = isAcc();
@@ -4638,7 +4741,7 @@ async function caricaAna(offset = 0, opz = {}) {
       <div class="riga-flex" style="justify-content:center;margin:10px">${offset > 0 ? `<button class="btn" onclick="caricaAna(${Math.max(0, offset - 200)})">← Precedenti</button>` : ''}
         ${offset + r.righe.length < r.totale ? `<button class="btn" onclick="caricaAna(${offset + 200})">Successivi →</button>` : ''}</div>`;
     const tb = $('#an-tab tbody'); let ultimo = null;
-    $('#an-tutti').addEventListener('change', e => { r.righe.forEach(x => e.target.checked ? S.selAna.add(x.id) : S.selAna.delete(x.id)); $$('#an-tab [data-sel]').forEach(cb => { cb.checked = e.target.checked; }); aggiornaSelAna(); });
+    $('#an-tutti').addEventListener('change', e => { $$('#an-tab [data-sel]').filter(cb => !cb.closest('tr.cf-nascosta')).forEach(cb => { cb.checked = e.target.checked; e.target.checked ? S.selAna.add(Number(cb.dataset.sel)) : S.selAna.delete(Number(cb.dataset.sel)); }); aggiornaSelAna(); }); // solo le righe visibili (filtri)
     tb.addEventListener('click', e => {
       const el = e.target.closest('[data-sel]'); if (!el) return;
       const id = Number(el.dataset.sel), ord = r.righe.map(x => x.id);
