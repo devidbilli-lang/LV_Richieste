@@ -200,9 +200,8 @@ th.ord:hover{background:#f9c49b}
 .freccia{font-style:normal;font:9px/1 Arial,Helvetica,sans-serif;margin-left:5px;color:var(--testo)}
 .freccia.spenta{opacity:.25}
 tr.riga-mod .mod-seg{display:inline-block;font-size:14px;color:#111;padding:0 4px}
-.mod-data{display:flex;align-items:center;justify-content:center;gap:6px}
-.mod-btn{display:inline-flex;gap:4px;white-space:nowrap}
-.mod-ok,.mod-no{padding:4px 10px!important;font-size:12.5px!important}
+.testata-riga .testata-az{grid-column:3;justify-self:start;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.testata-az .btn{padding:5px 12px;font-size:13px}
 .riga-3d td{background-color:#fff6ef}
 tr.riga-3d td{position:relative;z-index:2;transform:translateY(-5px);padding-top:12px;padding-bottom:12px;
   border-top:2px solid #111!important;border-bottom:2px solid #111!important;
@@ -891,10 +890,10 @@ function intestazioneHtml(id = '', conModifica = true) {
   return `<div class="intestazione"${id ? ` id="${id}"` : ''}><span class="seg corto"></span>${dimar}<span class="seg"></span>${centro ? centro + '<span class="seg"></span>' : ''}${dimar}<span class="seg corto"></span></div>`;
 }
 function testataFoglio() {
-  return `<div class="testata testata-riga" id="testata"><div class="testata-logo">${logoHtml()}</div><div class="testata-data">${dataLunga()}</div></div>`; // logo a sinistra, data al centro
+  return `<div class="testata testata-riga" id="testata"><div class="testata-logo">${logoHtml()}</div><div class="testata-data">${dataLunga()}</div><div class="testata-az no-print" id="testata-az"></div></div>`; // logo a sinistra, data al centro, accanto Modifica · Salva · Elimina
 }
 function aggiornaIntestazioni() {
-  if ($('#testata')) $('#testata').outerHTML = testataFoglio();
+  if ($('#testata')) { $('#testata').outerHTML = testataFoglio(); aggiornaAzioni(); }
   if ($('#mo-int')) $('#mo-int').outerHTML = intestazioneHtml('mo-int', false);
 }
 function caricaImmagineLogo(file) {
@@ -1504,10 +1503,9 @@ function modificaInLinea(id, k) { // k: la casella da cui si è partiti (doppio 
   const el = (k && $(`td[data-k="${k}"] [data-f]`, tr)) || $('[data-f="data"]', tr) || $('[data-f]', tr);
   if (el) { el.focus({ preventScroll: true }); el.closest('td').scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 }
-const MOD_BTN = '<span class="mod-btn"><button type="button" class="btn prim mod-ok" onclick="salvaInMod()" title="Salva le modifiche (Invio)">✓ Salva</button><button type="button" class="btn mod-no" onclick="annullaInMod()" title="Annulla le modifiche (Esc)">✕ Annulla</button></span>'; // vicino alla data: si vedono senza scorrere
 function rigaModHtml(r, i, cols) {
   const n = S.inMod.n, pr = pseudoRiga(n);
-  const cella = k => COL_SALVATE.has(k) ? cellaFoglio(r, k) : k === 'data' ? `<div class="mod-data">${cellaNuovaBase(n, k)}${MOD_BTN}</div>` : cellaNuovaBase(n, k);
+  const cella = k => COL_SALVATE.has(k) ? cellaFoglio(r, k) : cellaNuovaBase(n, k);
   return `<tr class="riga-3d riga-nuova riga-mod" data-n="m" data-rid="${r.id}"><td class="c-selr no-print"><span class="mod-seg" title="Riga in modifica">✎</span></td>${cols.map(c => `<td data-k="${c[0]}" class="${c[2] === 'n' ? 'n ' : ''}${COL_SALVATE.has(c[0]) ? classeCella(c[0], r) : classeCella(c[0], pr)}${AUTO_NUOVA[c[0]] && !(c[0] === 'stagione' && isAdmin()) ? ' c-auto' : ''}${obblNuova(c[0], n) ? ' c-obbl' : ''}">${cella(c[0])}</td>`).join('')}
     <td></td></tr>`;
 }
@@ -1529,6 +1527,30 @@ async function salvaInMod() {
     S.inMod = null; S.tornaRiga = m.id; S.zeroCheck = { dopo: Infinity, ids: [m.id], t: Date.now() };
     toast('Riga salvata', 'ok'); ricaricaVista();
   } catch (e) { m.salva = false; toast(e.message, 'err'); }
+}
+function aggiornaAzioni() { // Modifica · Salva · Elimina accanto alla data in Inserimento Dati
+  const box = $('#testata-az'); if (!box) return;
+  const s = selRighe(), nSel = s.r.size + s.n.size, mod = !!S.inMod, nuove = S.nuove.length;
+  box.innerHTML = `<button class="btn" onclick="azModifica()" ${s.r.size && !s.n.size ? '' : 'disabled'} title="${s.r.size > 1 ? 'Cambia una o più colonne di tutte le righe selezionate' : 'Spunta la casella di una riga a sinistra e premi Modifica: la riga si apre in 3D'}">✎ Modifica</button>`
+    + `<button class="btn prim" onclick="azSalva()" ${mod || nuove ? '' : 'disabled'} title="${mod ? 'Salva la riga in modifica (Invio)' : nuove ? 'Salva le righe nuove' : 'Niente da salvare'}">✓ Salva</button>`
+    + (mod ? `<button class="btn" onclick="annullaInMod()" title="Lascia la riga com'era (Esc)">✕ Annulla</button>` : '')
+    + `<button class="btn peric" onclick="azElimina()" ${nSel || mod ? '' : 'disabled'} title="${nSel ? 'Elimina le righe selezionate' : mod ? 'Elimina la riga in modifica' : 'Spunta la casella delle righe da eliminare'}">🗑 Elimina</button>`;
+}
+function azModifica() {
+  const s = selRighe();
+  if (s.r.size === 1 && !s.n.size) { const id = [...s.r][0]; S.selR = { r: new Set(), n: new Set() }; modificaInLinea(id); }
+  else if (s.r.size) modificaSelRighe();
+  else toast('Spunta la casella della riga da modificare', 'err');
+}
+function azSalva() { if (S.inMod) salvaInMod(); else if (S.nuove.length) salvaNuove(); }
+async function azElimina() {
+  const s = selRighe(); if (s.r.size + s.n.size) return eliminaSelRighe();
+  const m = S.inMod; if (!m) return;
+  const r = (S.cache.righe || []).find(x => x.id === m.id); if (!r) return;
+  if (!puoEliminare(r)) return toast('La riga ha già il N° richiesta: la può eliminare solo il magazzino', 'err');
+  if (!confirm('Eliminare la riga in modifica?')) return;
+  try { await api('/api/righe/' + m.id, { method: 'DELETE' }); S.inMod = null; toast('Eliminata 1 riga', 'ok'); ricaricaVista(); }
+  catch (e) { toast(e.message, 'err'); }
 }
 function annullaInMod() { if (!S.inMod) return; S.inMod = null; ridisegnaNuoveFermo(); }
 function rigaHtml(r, i, cols, extra = '') {
@@ -1896,9 +1918,10 @@ function aggiornaSelRighe() {
   const s = selRighe(), n = s.r.size + s.n.size, l = $$('#r-tab input[data-selr], #r-tab input[data-seln]'), t = $('#r-tutte');
   l.forEach(cb => cb.closest('tr').classList.toggle('sel-riga', cb.checked));
   if (t) { t.checked = l.length > 0 && l.every(x => x.checked); t.indeterminate = n > 0 && !t.checked; }
+  aggiornaAzioni();
   const box = $('#sel-righe'); if (!box) return;
   box.classList.toggle('nascosto', !n);
-  box.innerHTML = n ? `<span class="sub" style="white-space:nowrap">${n} ${n === 1 ? 'riga selezionata' : 'righe selezionate'}</span>${s.r.size && isAdmin() ? `<button class="btn" id="sel-ricalcola" onclick="ricalcolaSelRighe()" title="Rifà minuti ed € delle righe salvate selezionate con i dati attuali del Database (secondi dei reparti, CNS, €): utile dopo aver completato i componenti">↻ Ricalcola minuti</button><button class="btn" id="sel-ricalcola-cns" onclick="ricalcolaCnsRighe()" title="Rifà solo la parte materiale del Totale € (CNS area, TDP ed €) delle righe salvate selezionate, con i dati attuali del Database. I minuti restano quelli registrati.">↻ Ricalcola CNS</button>` : ''}<button class="btn" onclick="modificaSelRighe()" title="Cambia una o più colonne di tutte le righe selezionate">✎ Modifica</button><button class="btn peric" onclick="eliminaSelRighe()">Elimina</button><button class="btn" onclick="pulisciSelRighe()" title="Togli la selezione">✕</button>` : '';
+  box.innerHTML = n ? `<span class="sub" style="white-space:nowrap">${n} ${n === 1 ? 'riga selezionata' : 'righe selezionate'}</span>${s.r.size && isAdmin() ? `<button class="btn" id="sel-ricalcola" onclick="ricalcolaSelRighe()" title="Rifà minuti ed € delle righe salvate selezionate con i dati attuali del Database (secondi dei reparti, CNS, €): utile dopo aver completato i componenti">↻ Ricalcola minuti</button><button class="btn" id="sel-ricalcola-cns" onclick="ricalcolaCnsRighe()" title="Rifà solo la parte materiale del Totale € (CNS area, TDP ed €) delle righe salvate selezionate, con i dati attuali del Database. I minuti restano quelli registrati.">↻ Ricalcola CNS</button>` : ''}<button class="btn" onclick="pulisciSelRighe()" title="Togli la selezione">✕</button>` : '';
 }
 function pulisciSelRighe() { S.selR = { r: new Set(), n: new Set() }; $$('#r-tab input[data-selr], #r-tab input[data-seln]').forEach(cb => { cb.checked = false; }); aggiornaSelRighe(); }
 // Inserimento: modifica a scelta una o più colonne di tutte le righe selezionate (salvate e nuove)
