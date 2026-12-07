@@ -1535,8 +1535,8 @@ function aggiornaAzioni() { // Modifica · Salva · Elimina accanto alla data in
   const box = $('#testata-az'); if (!box) return;
   const s = selRighe(), nSel = s.r.size + s.n.size, mod = !!S.inMod, nuove = S.nuove.length;
   box.innerHTML = `<button class="btn" onclick="azModifica()" ${s.r.size && !s.n.size ? '' : 'disabled'} title="${s.r.size > 1 ? 'Cambia una o più colonne di tutte le righe selezionate' : 'Spunta la casella di una riga a sinistra e premi Modifica: la riga si apre in 3D'}">✎ Modifica</button>`
-    + `<button class="btn prim" onclick="azSalva()" ${mod || nuove ? '' : 'disabled'} title="${mod ? 'Salva la riga in modifica (Invio)' : nuove ? 'Salva le righe nuove' : 'Niente da salvare'}">✓ Salva</button>`
-    + (mod ? `<button class="btn" onclick="annullaInMod()" title="Lascia la riga com'era (Esc)">✕ Annulla</button>` : '')
+    + `<button class="btn prim" ${!mod && nuove ? 'id="bn-salva"' : ''} onclick="azSalva()" ${mod || nuove ? '' : 'disabled'} title="${mod ? 'Salva la riga in modifica (Invio)' : nuove ? 'Salva le righe nuove' : 'Niente da salvare'}">✓ Salva${!mod && nuove ? ' ' + (nuove === 1 ? 'la riga' : nuove + ' righe') : ''}</button>`
+    + `<button class="btn" onclick="azAnnulla()" ${mod || nSel || nuove ? '' : 'disabled'} title="${mod ? 'Lascia la riga com\'era (Esc)' : nSel ? 'Togli la selezione' : nuove ? 'Annulla le righe nuove non salvate' : 'Niente da annullare'}">✕ Annulla</button>`
     + `<button class="btn peric" onclick="azElimina()" ${nSel || mod ? '' : 'disabled'} title="${nSel ? 'Elimina le righe selezionate' : mod ? 'Elimina la riga in modifica' : 'Spunta la casella delle righe da eliminare'}">🗑 Elimina</button>`;
 }
 function azModifica() {
@@ -1545,6 +1545,7 @@ function azModifica() {
   else if (s.r.size) modificaSelRighe();
   else toast('Spunta la casella della riga da modificare', 'err');
 }
+function azAnnulla() { const s = selRighe(); if (S.inMod) annullaInMod(); else if (s.r.size + s.n.size) pulisciSelRighe(); else if (S.nuove.length) annullaNuove(); }
 function azSalva() { if (S.inMod) salvaInMod(); else if (S.nuove.length) salvaNuove(); }
 async function azElimina() {
   const s = selRighe(); if (s.r.size + s.n.size) return eliminaSelRighe();
@@ -1924,7 +1925,7 @@ function aggiornaSelRighe() {
   aggiornaAzioni();
   const box = $('#sel-righe'); if (!box) return;
   box.classList.toggle('nascosto', !n);
-  box.innerHTML = n ? `<span class="sub" style="white-space:nowrap">${n} ${n === 1 ? 'riga selezionata' : 'righe selezionate'}</span>${s.r.size && isAdmin() ? `<button class="btn" id="sel-ricalcola" onclick="ricalcolaSelRighe()" title="Rifà minuti ed € delle righe salvate selezionate con i dati attuali del Database (secondi dei reparti, CNS, €): utile dopo aver completato i componenti">↻ Ricalcola minuti</button><button class="btn" id="sel-ricalcola-cns" onclick="ricalcolaCnsRighe()" title="Rifà solo la parte materiale del Totale € (CNS area, TDP ed €) delle righe salvate selezionate, con i dati attuali del Database. I minuti restano quelli registrati.">↻ Ricalcola CNS</button>` : ''}<button class="btn" onclick="pulisciSelRighe()" title="Togli la selezione">✕</button>` : '';
+  box.innerHTML = n ? `<span class="sub" style="white-space:nowrap">${n} ${n === 1 ? 'riga selezionata' : 'righe selezionate'}</span>${s.r.size && isAdmin() ? `<button class="btn" id="sel-ricalcola" onclick="ricalcolaSelRighe()" title="Rifà minuti ed € delle righe salvate selezionate con i dati attuali del Database (secondi dei reparti, CNS, €): utile dopo aver completato i componenti">↻ Ricalcola minuti</button><button class="btn" id="sel-ricalcola-cns" onclick="ricalcolaCnsRighe()" title="Rifà solo la parte materiale del Totale € (CNS area, TDP ed €) delle righe salvate selezionate, con i dati attuali del Database. I minuti restano quelli registrati.">↻ Ricalcola CNS</button>` : ''}` : '';
 }
 function pulisciSelRighe() { S.selR = { r: new Set(), n: new Set() }; $$('#r-tab input[data-selr], #r-tab input[data-seln]').forEach(cb => { cb.checked = false; }); aggiornaSelRighe(); }
 // Inserimento: modifica a scelta una o più colonne di tutte le righe selezionate (salvate e nuove)
@@ -2293,7 +2294,7 @@ function aggiornaBarraNuove() {
   const inc = S.nuove.filter(n => mancanti(n).length).length;
   $('#bn-testo').innerHTML = `<b>${S.nuove.length}</b> ${S.nuove.length === 1 ? 'nuova' : 'nuove'} · ${inc ? `<span style="color:var(--rosso)">${inc} da completare</span>` : 'tutte compilate'}`;
   $('#bn-testo').title = 'Obbligatori: SKU, componente, data, Pz KO, motivazione, operatore se il difetto è del reparto'; // testo corto su una riga: la barra in alto non cambia altezza
-  $('#bn-salva').textContent = `Salva ${S.nuove.length === 1 ? 'la riga' : S.nuove.length + ' righe'}`;
+  if ($('#bn-salva')) $('#bn-salva').textContent = `✓ Salva ${S.nuove.length === 1 ? 'la riga' : S.nuove.length + ' righe'}`;
 }
 function segnaMancanti() { // evidenzia i campi da compilare; restituisce le righe incomplete
   let inc = 0;
@@ -2337,7 +2338,7 @@ async function salvaNuove() {
   const righe = S.nuove.map(n => ({ data: n.data, bollettino: String(n.bollettino || '').trim(), conceria: n.conceria, team_leader: String(n.team_leader || '').trim(),
     componente: n.componente, pz_ko: Number(n.pz_ko), motivazione: String(n.motivazione).trim(), operatore: String(n.operatore || '').trim(), materiale: n.materiale,
     stato_elab: n.stato_elab || 'Si', note: String(n.note || '').trim() }));
-  const b = $('#bn-salva'); b.disabled = true;
+  const b = $('#bn-salva') || document.createElement('button'); b.disabled = true;
   let salvate = 0;
   try {
     S.zeroCheck = { dopo: maxIdRighe(), ids: [], t: Date.now() }; // dopo il salvataggio: avviso se qualche riga ha Totale 0
@@ -2371,8 +2372,7 @@ function disegnaRighe() {
   if (pv) { const w = $('#r-tab .tabwrap'); if (w) { w.scrollTop = pv[0]; w.scrollLeft = pv[1]; } }
   const bnb = $('#bn-box'); // righe nuove: Annulla/Salva in alto a destra, nella barra dei filtri (niente barra bianca in fondo)
   { const s = selRighe(), ids = new Set(righe.map(r => r.id)); [...s.r].forEach(id => { if (!ids.has(id)) s.r.delete(id); }); [...s.n].forEach(n => { if (!S.nuove.includes(n)) s.n.delete(n); }); } // selezione: solo righe ancora in tabella
-  if (bnb) bnb.innerHTML = '<span id="sel-righe" class="riga-flex no-print nascosto" style="gap:8px;flex-wrap:nowrap;margin-right:10px"></span>' + (nuova ? `<span class="riga-flex no-print" id="barra-nuove" style="gap:8px;flex-wrap:nowrap"><span id="bn-testo" class="sub" style="white-space:nowrap"></span>
-      <button class="btn" onclick="annullaNuove()">Annulla</button><button class="btn prim" id="bn-salva" onclick="salvaNuove()">Salva</button></span>` : '');
+  if (bnb) bnb.innerHTML = '<span id="sel-righe" class="riga-flex no-print nascosto" style="gap:8px;flex-wrap:nowrap;margin-right:10px"></span>' + (nuova ? `<span class="riga-flex no-print" id="barra-nuove" style="gap:8px;flex-wrap:nowrap"><span id="bn-testo" class="sub" style="white-space:nowrap"></span></span>` : ''); // Annulla / Salva delle righe nuove: accanto alla data
   if ($('#r-scheda')) $('#r-scheda').disabled = nuova; // le righe nuove appartengono alla scheda scelta
   eventiNuove(); aggiornaBarraNuove(); eventiSelRighe(); aggiornaSelRighe();
   if (S.form && S.form.cont === '#pannello') { anteprima(); adattaTabella(); }
