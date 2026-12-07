@@ -199,6 +199,8 @@ th.ord{cursor:pointer;user-select:none}
 th.ord:hover{background:#f9c49b}
 .freccia{font-style:normal;font:9px/1 Arial,Helvetica,sans-serif;margin-left:5px;color:var(--testo)}
 .freccia.spenta{opacity:.25}
+tr.riga-mod .mod-seg{display:inline-block;font-size:14px;color:#111;padding:0 4px}
+.mod-ok{padding:4px 10px!important;font-size:12.5px!important;margin-right:4px}
 .riga-3d td{background-color:#fff6ef}
 tr.riga-3d td{position:relative;z-index:2;transform:translateY(-5px);padding-top:12px;padding-bottom:12px;
   border-top:2px solid #111!important;border-bottom:2px solid #111!important;
@@ -1056,6 +1058,7 @@ function staLavorando() {
   if (Date.now() - ultimoScorrimento < 2500) return true; // sta scorrendo: si aggiorna appena si ferma
   if ($('#velo') || $('#pop') || $('#pannello') || $('#riga-edit') || S.form) return true;
   if (S.nuove && S.nuove.length) return true;
+  if (S.inMod) return true; // riga in modifica nella tabella
   const a = document.activeElement;
   if (a && a.closest && a.closest('#vista') && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox') return true;
   if (S.vista === 'elabora' && $$('#el-lista input[type=checkbox]').some(c => !c.checked)) return true;
@@ -1102,7 +1105,7 @@ async function aggiornaAnaSeServe() {
     await caricaAnagrafiche(); S.anaVecchie = false;
     // righe nuove già aperte: il menu Componente si aggiorna se l'articolo ora ha componenti (o ne ha di nuovi)
     $$('#r-tab tr.riga-nuova').forEach(tr => {
-      const n = S.nuove[Number(tr.dataset.n)], sel = $('select[data-f="componente"]', tr); if (!n || !sel || !n.sku) return;
+      const n = rigaN(tr), sel = $('select[data-f="componente"]', tr); if (!n || !sel || !n.sku) return;
       const comps = S.compPerPf.get(n.sku) || [];
       sel.innerHTML = opzioniComponenti(comps.length ? n.sku : '', n.componente); sel.disabled = !comps.length;
     });
@@ -1134,6 +1137,7 @@ function vai(v) {
   memDb(); // uscendo dal Database si ricorda dov'era
   if ($('#pannello')) chiudiForm();
   S.form = null;
+  S.inMod = null; // cambiando sezione la riga in modifica si lascia
   S.vista = v; store.set('rlv_vista_' + S.profilo.nome, v);
   $$('#nav button').forEach(b => b.classList.toggle('att', b.dataset.v === v));
   document.body.classList.toggle('sez-grigia', ['anagrafiche', 'profili', 'import'].includes(v)); // tabelle con intestazione grigia
@@ -1156,6 +1160,7 @@ async function aggiornaContaElabora() {
    FOGLIO (righe della scheda + inserimento con il "+")
    ===================================================================== */
 function opzioni(lista, sel, vuota = '—') { return `<option value="">${vuota}</option>` + lista.map(x => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join(''); }
+const pfDa = chiave => String(chiave || '').split('-')[0].trim(); // codice articolo dal componente (Codice-Componente)
 function codiceDaArt(v) { return String(v || '').split('—')[0].trim().toUpperCase(); }
 const COL_FOGLIO = [['numero', 'Codice Richiesta'], ['data', 'Data'], ['bollettino', 'Bollettino'], ['conceria', 'Conceria'], ['team_leader', 'Team Leader'],
   ['sku', 'SKU'], ['descrizione', 'Descrizione'], ['componente', 'Componente'], ['pz_ko', 'Pz KO'], ['motivazione', 'Motivazione'], ['responsabilita', 'Responsabilità'], ['operatore', 'Operatore'],
@@ -1390,7 +1395,7 @@ const ceModificabile = (r, k) => !!r && puoModificare(r) && !!CEL_CAMPI[k] && (k
 function dblCella(e, i) {
   const r = S.cache.righe[i], td = e.target.closest('td[data-k]'), k = td && td.dataset.k;
   if (td && puoModificare(r) && cellaGrigia(k) && !isAdmin()) return toast('Cella grigia: si compila da sola, la modifica solo l\'amministratore', 'err');
-  if (!td || !ceModificabile(r, k)) return apriRiga(i); // articolo, collezione, colonne calcolate, righe di altri reparti: la finestra della riga
+  if (!td || !ceModificabile(r, k)) return r && puoModificare(r) ? modificaInLinea(r.id) : apriRiga(i); // articolo e altre colonne: la riga in 3D (altri reparti: sola lettura)
   e.preventDefault(); const s = window.getSelection(); if (s) s.removeAllRanges();
   editaCella(td, r, k);
 }
@@ -1477,9 +1482,56 @@ document.addEventListener('keydown', e => {
     const celle = rsCelle(); if (celle.length === 1) { e.preventDefault(); svuotaCella(celle[0].td); }
   }
 });
+/* --- modifica di una riga salvata direttamente nella tabella: la riga va in rilievo 3D con le stesse caselle delle righe nuove
+   (al posto della finestra sotto). ✓ Salva o Invio salvano, ✕ o Esc annullano; le colonne calcolate restano quelle salvate --- */
+const CAMPI_MOD = ['data', 'bollettino', 'conceria', 'team_leader', 'componente', 'pz_ko', 'motivazione', 'operatore', 'materiale', 'note'];
+const COL_SALVATE = new Set(['scheda', 'numero', 'minuti', 'totale_eur', 'stato']);
+const rigaN = tr => !tr ? null : tr.dataset.n === 'm' ? (S.inMod && S.inMod.n) : S.nuove[Number(tr.dataset.n)];
+function modificaInLinea(id) {
+  const i = S.cache.righe.findIndex(x => x.id === id), r = S.cache.righe[i]; if (!r) return;
+  if (!puoModificare(r)) return apriRiga(i); // riga di un altro reparto: la finestra in sola lettura
+  if (S.inMod && S.inMod.id === id) return;
+  if (S.inMod && JSON.stringify(S.inMod.n) !== JSON.stringify(S.inMod.orig) && !confirm("Stai modificando un'altra riga: lasciare quelle modifiche?")) return;
+  if (CE) ceChiudi(); if (S.form) chiudiForm();
+  const sku = r.sku || pfDa(r.componente);
+  const n = { scheda: r.scheda, sku, stato_elab: r.stato_elab };
+  for (const k of CAMPI_MOD) if (!(k in n)) n[k] = r[k] ?? '';
+  S.inMod = { id, n, orig: JSON.parse(JSON.stringify(n)) };
+  ridisegnaNuoveFermo();
+  const tr = $('#r-tab tr.riga-mod'); if (tr) { tr.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const el = $('[data-f="pz_ko"]', tr) || $('[data-f]', tr); if (el) el.focus({ preventScroll: true }); }
+}
+function rigaModHtml(r, i, cols) {
+  const n = S.inMod.n, pr = pseudoRiga(n);
+  const cella = k => {
+    if (COL_SALVATE.has(k)) return cellaFoglio(r, k);
+    return cellaNuovaBase(n, k);
+  };
+  return `<tr class="riga-3d riga-nuova riga-mod" data-n="m" data-rid="${r.id}"><td class="c-selr no-print"><span class="mod-seg" title="Riga in modifica">✎</span></td>${cols.map(c => `<td data-k="${c[0]}" class="${c[2] === 'n' ? 'n ' : ''}${COL_SALVATE.has(c[0]) ? classeCella(c[0], r) : classeCella(c[0], pr)}${AUTO_NUOVA[c[0]] && !(c[0] === 'stagione' && isAdmin()) ? ' c-auto' : ''}${obblNuova(c[0], n) ? ' c-obbl' : ''}">${cella(c[0])}</td>`).join('')}
+    <td style="white-space:nowrap"><button class="btn prim mod-ok" onclick="salvaInMod()" title="Salva le modifiche (Invio)">✓ Salva</button><button class="icona" onclick="annullaInMod()" title="Annulla le modifiche (Esc)">✕</button></td></tr>`;
+}
+async function salvaInMod() {
+  const m = S.inMod; if (!m || m.salva) return; const tr = $('#r-tab tr.riga-mod');
+  const body = {}, prima = {};
+  for (const k of CAMPI_MOD) {
+    const v = k === 'pz_ko' ? Number(m.n[k]) : String(m.n[k] ?? '').trim(), o = k === 'pz_ko' ? Number(m.orig[k]) : String(m.orig[k] ?? '').trim();
+    if (v !== o) { body[k] = v; prima[k] = m.orig[k] ?? ''; }
+  }
+  if (!Object.keys(body).length) { annullaInMod(); return toast('Nessuna modifica'); }
+  const manca = mancanti(m.n).filter(k => k in body || ['sku', 'componente', 'stagione'].includes(k) && ('componente' in body || 'stagione' in body)); // si controlla quello che è stato cambiato
+  if (tr) $$('[data-f]', tr).forEach(el => el.classList.toggle('errato', manca.includes(el.dataset.f)));
+  if (manca.length) { const el = tr && $('.errato', tr); if (el) el.focus(); return toast('Completa i campi in rosso', 'err'); }
+  m.salva = true;
+  try {
+    await api('/api/righe/' + m.id, { method: 'PUT', body });
+    segnaStoria({ tipo: 'riga', id: m.id, prima, cosa: '' });
+    S.inMod = null; S.tornaRiga = m.id; S.zeroCheck = { dopo: Infinity, ids: [m.id], t: Date.now() };
+    toast('Riga salvata', 'ok'); ricaricaVista();
+  } catch (e) { m.salva = false; toast(e.message, 'err'); }
+}
+function annullaInMod() { if (!S.inMod) return; S.inMod = null; ridisegnaNuoveFermo(); }
 function rigaHtml(r, i, cols, extra = '') {
-  return `<tr ${extra} data-rid="${r.id}" ondblclick="dblCella(event, ${i})"><td class="c-selr no-print">${puoModificare(r) ? `<input type="checkbox" data-selr="${r.id}" ${selRighe().r.has(r.id) ? 'checked' : ''} title="Seleziona (Maiusc+clic: tutte quelle in mezzo)">` : ''}<button type="button" class="icona mat-r" onclick="apriRiga(${i})" title="Apri / modifica la riga">✎</button></td>${cols.map(c => `<td data-k="${c[0]}" class="${c[2] === 'n' ? 'n ' : ''}${classeCella(c[0], r)}"${c[0] === 'note' && r.note ? ` title="${esc(r.note)}"` : ''}>${cellaFoglio(r, c[0])}</td>`).join('')}
-    <td style="white-space:nowrap"><button class="icona" title="Apri / modifica" onclick="apriRiga(${i})">✎</button></td></tr>`;
+  return `<tr ${extra} data-rid="${r.id}" ondblclick="dblCella(event, ${i})"><td class="c-selr no-print">${puoModificare(r) ? `<input type="checkbox" data-selr="${r.id}" ${selRighe().r.has(r.id) ? 'checked' : ''} title="Seleziona (Maiusc+clic: tutte quelle in mezzo)">` : ''}<button type="button" class="icona mat-r" onclick="modificaInLinea(${r.id})" title="Modifica la riga qui nella tabella">✎</button></td>${cols.map(c => `<td data-k="${c[0]}" class="${c[2] === 'n' ? 'n ' : ''}${classeCella(c[0], r)}"${c[0] === 'note' && r.note ? ` title="${esc(r.note)}"` : ''}>${cellaFoglio(r, c[0])}</td>`).join('')}
+    <td style="white-space:nowrap"><button class="icona" title="Modifica la riga qui nella tabella" onclick="modificaInLinea(${r.id})">✎</button></td></tr>`;
 }
 
 /* --- righe nuove: si compilano direttamente nella tabella (riga in rilievo 3D) --- */
@@ -1513,7 +1565,7 @@ function opObbligatorio(motivazione, scheda) {
   const m = S.mot.get(String(motivazione || '').trim()), a = areaReparto(scheda);
   return !!(m && m.resp && a && String(m.resp).trim().toLowerCase() === a.toLowerCase());
 }
-function obblNuova(k, n) { return !!OBBLIGATORI[k] || (k === 'operatore' && opObbligatorio(n.motivazione, S.nuoveScheda)); }
+function obblNuova(k, n) { return !!OBBLIGATORI[k] || (k === 'operatore' && opObbligatorio(n.motivazione, n.scheda || S.nuoveScheda)); }
 function mancanti(n) {
   const m = [];
   if (!n.data) m.push('data');
@@ -1521,7 +1573,7 @@ function mancanti(n) {
   if (!S.compSet.has(n.componente) || !String(n.componente).startsWith(n.sku + '-')) m.push('componente');
   if (!(Number(n.pz_ko) > 0)) m.push('pz_ko');
   if (!S.mot.has(String(n.motivazione || '').trim())) m.push('motivazione');
-  if (n.operatore ? !S.opSet.has(n.operatore.trim()) : opObbligatorio(n.motivazione, S.nuoveScheda)) m.push('operatore'); // obbligatorio se il difetto è dell'area del reparto stesso
+  if (n.operatore ? !S.opSet.has(n.operatore.trim()) : opObbligatorio(n.motivazione, n.scheda || S.nuoveScheda)) m.push('operatore'); // obbligatorio se il difetto è dell'area del reparto stesso
   if (n.team_leader && !S.opSet.has(n.team_leader.trim())) m.push('team_leader');
   return m;
 }
@@ -1596,6 +1648,7 @@ function aggiornaCelleNuova(tr, n) { // colori, descrizione, responsabilità, st
   const r = pseudoRiga(n);
   $$('td[data-k]', tr).forEach(td => {
     const k = td.dataset.k;
+    if (tr.classList.contains('riga-mod') && COL_SALVATE.has(k)) return; // riga salvata in modifica: numero, minuti, totale e stato restano quelli salvati
     td.className = (td.classList.contains('n') ? 'n ' : '') + classeCella(k, r) + (AUTO_NUOVA[k] ? ' c-auto' : '') + (obblNuova(k, n) ? ' c-obbl' : '');
     if (['descrizione', 'responsabilita', 'stato'].includes(k)) td.innerHTML = cellaNuova(n, k);
   });
@@ -1610,7 +1663,7 @@ function adattaCasella(el) { // solo dove il browser non sa allargare da solo le
 // il quadratino blu in basso a destra si trascina in giù o in su: copia il valore e i numeri vanno avanti da soli
 // (1 → 2, 3…; «Comp 01» → «Comp 02»; date → giorno dopo). Tenendo premuto Ctrl mentre lo si trascina copia senza numerare.
 const GRIGLIE = [
-  { righeSel: '#r-tab tr.riga-nuova', chiave: 'n', aggiungi: () => { aggiungiNuova(); } },
+  { righeSel: '#r-tab tr.riga-nuova:not(.riga-mod)', chiave: 'n', aggiungi: () => { aggiungiNuova(); } },
   { righeSel: '.tab-ce tbody tr[data-uid]', chiave: 'uid', aggiungi: () => { aggiungiCe({}, 'componente'); } },
   { righeSel: '#an-tab tbody tr[data-id]', chiave: 'id', tabella: true, aggiungi: () => { } },
 ];
@@ -2132,7 +2185,7 @@ function eventiNuove() {
   const agg = e => {
     const el = e.target, f = el.dataset.f; if (!f) return;
     const tr = el.closest('tr.riga-nuova'); if (!tr) return;
-    const n = S.nuove[Number(tr.dataset.n)];
+    const n = rigaN(tr); if (!n) return; // riga in modifica già chiusa
     el.classList.remove('errato'); adattaCasella(el);
     if (f === 'sku') {
       if (e.type === 'input' && !S.compPerPf.has(codiceDaArt(el.value))) { n.sku = codiceDaArt(el.value); salvaNuoveLocale(false); return; }
@@ -2146,6 +2199,7 @@ function eventiNuove() {
     salvaNuoveLocale(e.type === 'change'); aggiornaBarraNuove();
   };
   tb.addEventListener('input', agg); tb.addEventListener('change', agg);
+  tb.addEventListener('keydown', e => { if (MR || !e.target.closest || !e.target.closest('tr.riga-mod')) return; if (e.key === 'Enter') { e.preventDefault(); e.target.dispatchEvent(new Event('change', { bubbles: true })); salvaInMod(); } else if (e.key === 'Escape') { e.preventDefault(); annullaInMod(); } });
   // celle delle righe nuove come in Google Fogli: entrando nella cella il valore è tutto selezionato (si riscrive subito);
   // Canc o ← svuotano la cella intera (l'articolo svuota anche componente, collezione e preparazione), senza togliere la riga;
   // dopo il primo tasto si è «dentro» la cella e Canc/← cancellano un carattere alla volta. Le celle grigie non si toccano.
@@ -2215,14 +2269,14 @@ function aggiornaBarraNuove() {
 }
 function segnaMancanti() { // evidenzia i campi da compilare; restituisce le righe incomplete
   let inc = 0;
-  $$('#r-tab tr.riga-nuova').forEach(tr => {
-    const n = S.nuove[Number(tr.dataset.n)];
+  $$('#r-tab tr.riga-nuova:not(.riga-mod)').forEach(tr => {
+    const n = rigaN(tr);
     const m = mancanti(n); if (m.length) inc++;
     $$('[data-f]', tr).forEach(el => el.classList.toggle('errato', m.includes(el.dataset.f)));
   });
   return inc;
 }
-function primoMancante() { const el = $('#r-tab tr.riga-nuova .errato'); if (el) el.focus({ preventScroll: false }); }
+function primoMancante() { const el = $('#r-tab tr.riga-nuova:not(.riga-mod) .errato'); if (el) el.focus({ preventScroll: false }); }
 function aggiungiNuova() {
   if (!puoAggiungere()) return toast('Scegli prima il reparto', 'err');
   if (!S.nuove.length) S.nuoveScheda = schedaFoglio(); // si possono aprire più righe nuove e salvarle tutte insieme
@@ -2278,7 +2332,7 @@ function disegnaRighe() {
   const nuova = S.nuove.length > 0;
   const segnaposto = S.nuove.map((n, j) => rigaNuovaHtml(n, j, cols)).join('');
   const spazio = nuova ? `<tr class="spazio-3d"><td colspan="${cols.length + 2}"></td></tr>` : '';
-  const corpo = righe.map((r, i) => rigaHtml(r, i, cols, S.form && S.form.cont === '#pannello' && S.form.id === r.id ? 'id="riga-edit" class="riga-3d"' : '')).join('');
+  const corpo = righe.map((r, i) => (S.inMod && S.inMod.id === r.id ? rigaModHtml(r, i, cols) : rigaHtml(r, i, cols, S.form && S.form.cont === '#pannello' && S.form.id === r.id ? 'id="riga-edit" class="riga-3d"' : ''))).join('');
   const vuota = !righe.length && !nuova;
   const freccia = k => f.ord === k ? `<span class="freccia">${f.dir === 'asc' ? '▲' : '▼'}</span>` : '<span class="freccia spenta">▲▼</span>';
   const wv = $('#r-tab .tabwrap'), pv = wv && !S.scrollDaZero ? [wv.scrollTop, wv.scrollLeft] : null; S.scrollDaZero = false; // ridisegno: si resta dove si era
@@ -2483,7 +2537,7 @@ async function salvaForm(id, altra) {
       const r0 = S.cache.righe.find(x => x.id === id), prima = {};
       if (r0) for (const k of Object.keys(b)) if (k !== 'preparazione' && String(r0[k] ?? '') !== String(b[k] ?? '')) prima[k] = r0[k] ?? '';
       const r = await api('/api/righe/' + id, { method: 'PUT', body: b });
-      if (Object.keys(prima).length) segnaStoria({ tipo: 'riga', id, prima, cosa: 'della riga' });
+      if (Object.keys(prima).length) segnaStoria({ tipo: 'riga', id, prima, cosa: '' });
       S.zeroCheck = { dopo: Infinity, ids: [id], t: Date.now() };
       S.tornaRiga = id; // al ricaricamento si riparte dalla riga modificata
       chiudiForm(); toast(r.ricalcolata ? 'Riga salvata e ricalcolata' : 'Riga salvata', 'ok');
