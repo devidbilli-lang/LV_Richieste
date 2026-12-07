@@ -200,7 +200,9 @@ th.ord:hover{background:#f9c49b}
 .freccia{font-style:normal;font:9px/1 Arial,Helvetica,sans-serif;margin-left:5px;color:var(--testo)}
 .freccia.spenta{opacity:.25}
 tr.riga-mod .mod-seg{display:inline-block;font-size:14px;color:#111;padding:0 4px}
-.mod-ok{padding:4px 10px!important;font-size:12.5px!important;margin-right:4px}
+.mod-data{display:flex;align-items:center;justify-content:center;gap:6px}
+.mod-btn{display:inline-flex;gap:4px;white-space:nowrap}
+.mod-ok,.mod-no{padding:4px 10px!important;font-size:12.5px!important}
 .riga-3d td{background-color:#fff6ef}
 tr.riga-3d td{position:relative;z-index:2;transform:translateY(-5px);padding-top:12px;padding-bottom:12px;
   border-top:2px solid #111!important;border-bottom:2px solid #111!important;
@@ -1395,7 +1397,7 @@ const ceModificabile = (r, k) => !!r && puoModificare(r) && !!CEL_CAMPI[k] && (k
 function dblCella(e, i) {
   const r = S.cache.righe[i], td = e.target.closest('td[data-k]'), k = td && td.dataset.k;
   if (td && puoModificare(r) && cellaGrigia(k) && !isAdmin()) return toast('Cella grigia: si compila da sola, la modifica solo l\'amministratore', 'err');
-  if (!td || !ceModificabile(r, k)) return r && puoModificare(r) ? modificaInLinea(r.id) : apriRiga(i); // articolo e altre colonne: la riga in 3D (altri reparti: sola lettura)
+  if (!td || !ceModificabile(r, k)) return r && puoModificare(r) ? modificaInLinea(r.id, k) : apriRiga(i); // articolo e altre colonne: la riga in 3D (altri reparti: sola lettura)
   e.preventDefault(); const s = window.getSelection(); if (s) s.removeAllRanges();
   editaCella(td, r, k);
 }
@@ -1487,7 +1489,7 @@ document.addEventListener('keydown', e => {
 const CAMPI_MOD = ['data', 'bollettino', 'conceria', 'team_leader', 'componente', 'pz_ko', 'motivazione', 'operatore', 'materiale', 'note'];
 const COL_SALVATE = new Set(['scheda', 'numero', 'minuti', 'totale_eur', 'stato']);
 const rigaN = tr => !tr ? null : tr.dataset.n === 'm' ? (S.inMod && S.inMod.n) : S.nuove[Number(tr.dataset.n)];
-function modificaInLinea(id) {
+function modificaInLinea(id, k) { // k: la casella da cui si è partiti (doppio clic); con la ✎ si parte dalla data, vicino a Salva/Annulla
   const i = S.cache.righe.findIndex(x => x.id === id), r = S.cache.righe[i]; if (!r) return;
   if (!puoModificare(r)) return apriRiga(i); // riga di un altro reparto: la finestra in sola lettura
   if (S.inMod && S.inMod.id === id) return;
@@ -1498,16 +1500,16 @@ function modificaInLinea(id) {
   for (const k of CAMPI_MOD) if (!(k in n)) n[k] = r[k] ?? '';
   S.inMod = { id, n, orig: JSON.parse(JSON.stringify(n)) };
   ridisegnaNuoveFermo();
-  const tr = $('#r-tab tr.riga-mod'); if (tr) { tr.scrollIntoView({ block: 'nearest', inline: 'nearest' }); const el = $('[data-f="pz_ko"]', tr) || $('[data-f]', tr); if (el) el.focus({ preventScroll: true }); }
+  const tr = $('#r-tab tr.riga-mod'); if (!tr) return;
+  const el = (k && $(`td[data-k="${k}"] [data-f]`, tr)) || $('[data-f="data"]', tr) || $('[data-f]', tr);
+  if (el) { el.focus({ preventScroll: true }); el.closest('td').scrollIntoView({ block: 'nearest', inline: 'nearest' }); }
 }
+const MOD_BTN = '<span class="mod-btn"><button type="button" class="btn prim mod-ok" onclick="salvaInMod()" title="Salva le modifiche (Invio)">✓ Salva</button><button type="button" class="btn mod-no" onclick="annullaInMod()" title="Annulla le modifiche (Esc)">✕ Annulla</button></span>'; // vicino alla data: si vedono senza scorrere
 function rigaModHtml(r, i, cols) {
   const n = S.inMod.n, pr = pseudoRiga(n);
-  const cella = k => {
-    if (COL_SALVATE.has(k)) return cellaFoglio(r, k);
-    return cellaNuovaBase(n, k);
-  };
+  const cella = k => COL_SALVATE.has(k) ? cellaFoglio(r, k) : k === 'data' ? `<div class="mod-data">${cellaNuovaBase(n, k)}${MOD_BTN}</div>` : cellaNuovaBase(n, k);
   return `<tr class="riga-3d riga-nuova riga-mod" data-n="m" data-rid="${r.id}"><td class="c-selr no-print"><span class="mod-seg" title="Riga in modifica">✎</span></td>${cols.map(c => `<td data-k="${c[0]}" class="${c[2] === 'n' ? 'n ' : ''}${COL_SALVATE.has(c[0]) ? classeCella(c[0], r) : classeCella(c[0], pr)}${AUTO_NUOVA[c[0]] && !(c[0] === 'stagione' && isAdmin()) ? ' c-auto' : ''}${obblNuova(c[0], n) ? ' c-obbl' : ''}">${cella(c[0])}</td>`).join('')}
-    <td style="white-space:nowrap"><button class="btn prim mod-ok" onclick="salvaInMod()" title="Salva le modifiche (Invio)">✓ Salva</button><button class="icona" onclick="annullaInMod()" title="Annulla le modifiche (Esc)">✕</button></td></tr>`;
+    <td></td></tr>`;
 }
 async function salvaInMod() {
   const m = S.inMod; if (!m || m.salva) return; const tr = $('#r-tab tr.riga-mod');
@@ -2199,7 +2201,7 @@ function eventiNuove() {
     salvaNuoveLocale(e.type === 'change'); aggiornaBarraNuove();
   };
   tb.addEventListener('input', agg); tb.addEventListener('change', agg);
-  tb.addEventListener('keydown', e => { if (MR || !e.target.closest || !e.target.closest('tr.riga-mod')) return; if (e.key === 'Enter') { e.preventDefault(); e.target.dispatchEvent(new Event('change', { bubbles: true })); salvaInMod(); } else if (e.key === 'Escape') { e.preventDefault(); annullaInMod(); } });
+  tb.addEventListener('keydown', e => { if (MR || !e.target.closest || !e.target.closest('tr.riga-mod') || e.target.tagName === 'BUTTON') return; if (e.key === 'Enter') { e.preventDefault(); e.target.dispatchEvent(new Event('change', { bubbles: true })); salvaInMod(); } else if (e.key === 'Escape') { e.preventDefault(); annullaInMod(); } });
   // celle delle righe nuove come in Google Fogli: entrando nella cella il valore è tutto selezionato (si riscrive subito);
   // Canc o ← svuotano la cella intera (l'articolo svuota anche componente, collezione e preparazione), senza togliere la riga;
   // dopo il primo tasto si è «dentro» la cella e Canc/← cancellano un carattere alla volta. Le celle grigie non si toccano.
