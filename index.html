@@ -609,6 +609,7 @@ tr.sel td{background:#fff4d6!important}
 .da-riga.t2{grid-template-columns:minmax(0,34fr) minmax(0,36fr) minmax(0,30fr);height:380px}
 .dt-slicer{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;padding:0 4px;margin-bottom:10px}
 .dt-largo{grid-column:span 2}
+.dt-avviso{margin:60px auto 0;max-width:460px;text-align:center;font-size:16px;line-height:1.5;color:#b00020;background:#fff4f4;border:2px solid #f3b0b0;border-radius:10px;padding:16px 18px}
 .dt-sl{flex:1;min-width:0;border:3px solid var(--da-bordo);border-radius:10px;background:var(--da-chiaro);padding:6px 10px 8px}
 .dt-sl label{display:block;font-size:14px;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dt-sl select,.dt-sl input{width:100%;min-width:0;padding:5px 6px;font-size:13.5px}
@@ -3488,7 +3489,7 @@ Object.assign(DA_DIM, { mese: 'Mese', sett: 'Week', stag: 'Stagione' });
 function corpoTrend(pag) {
   const mese = pag === 'mese';
   return `<div class="da-tela dt">${intestazioneHtml('da-int', false)}
-    <div class="dt-slicer" id="dt-slicer"></div>
+    <div class="dt-slicer" id="dt-slicer">${(mese ? ['Mese', 'Reparto', 'Responsabilità', 'Motivazione', 'Articolo / Descrizione'] : ['Week', 'Reparto', 'Responsabilità', 'Motivazione', 'Articolo / Descrizione']).map(t => `<div class="dt-sl${/Motiv|Artic/.test(t) ? ' dt-largo' : ''}"><label>${t}</label><select disabled><option>Carico…</option></select></div>`).join('')}</div>
     <div class="da-riga t1">
       <section class="da-pan"><h3>${mese ? 'Trend Mensile' : 'Trend Settimanale'}</h3><div class="da-svg" id="dt-area"></div></section>
       <div class="da-destra">
@@ -3509,7 +3510,11 @@ async function caricaTrend(tieni) {
     if (!$('#dt-area') || (d.tipo === 'sett') !== (S.filtri.da.pag === 'sett')) return;
     S.cache.dt = d; disegnaTrend();
     if (pos) ['#dt-mot', '#dt-comp'].forEach((id, k) => { const x = $(id); if (x) x.scrollTop = pos[k]; });
-  } catch (e) { if ($('#da-info')) $('#da-info').textContent = ''; toast(e.message, 'err'); }
+  } catch (e) {
+    if ($('#da-info')) $('#da-info').textContent = '';
+    if (/Percorso non trovato/.test(e.message) && $('#dt-area')) $('#dt-area').innerHTML = '<p class="dt-avviso">Il worker su Cloudflare non è aggiornato: incolla il nuovo <b>worker.js</b>, premi <b>Deploy</b> e ricarica la pagina.</p>';
+    else toast(e.message, 'err');
+  }
 }
 function disegnaTrend() {
   const d = S.cache.dt, t = d.totale || {}, sel = S.filtri.da.sel || {}, mese = d.tipo === 'mese';
