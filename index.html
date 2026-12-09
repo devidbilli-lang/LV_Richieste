@@ -607,11 +607,12 @@ tr.sel td{background:#fff4d6!important}
 .da-tela.dt{--da-bordo:#fb8a3c;--da-chiaro:#fff1e6;--da-barra:#fbbf93;--da-linea:#f08a4b}
 .da-riga.t1{grid-template-columns:minmax(0,63fr) minmax(0,37fr);height:400px}
 .da-riga.t2{grid-template-columns:minmax(0,34fr) minmax(0,36fr) minmax(0,30fr);height:380px}
-.dt-slicer{display:flex;gap:10px}
+.dt-slicer{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;padding:0 4px;margin-bottom:10px}
+.dt-largo{grid-column:span 2}
 .dt-sl{flex:1;min-width:0;border:3px solid var(--da-bordo);border-radius:10px;background:var(--da-chiaro);padding:6px 10px 8px}
 .dt-sl label{display:block;font-size:14px;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dt-sl select,.dt-sl input{width:100%;min-width:0;padding:5px 6px;font-size:13.5px}
-.dt-week{flex:1.4}
+.dt-sl input[data-slt]{text-overflow:ellipsis}
 .dt-side{flex:1}
 .dt-kpi{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-height:0}
 .dt-tile{border:3px solid;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px 6px;min-width:0}
@@ -632,7 +633,7 @@ tr.sel td{background:#fff4d6!important}
 .dt-lista tr.da-off td{opacity:.38}
 .dt-lista tr.da-on td{font-weight:700}
 .dt-lista tr[data-dim]{cursor:pointer}
-@media (max-width:1100px){.da-riga.t1,.da-riga.t2{grid-template-columns:1fr;height:auto}.dt-slicer{flex-wrap:wrap}}
+@media (max-width:1100px){.da-riga.t1,.da-riga.t2{grid-template-columns:1fr;height:auto}.dt-largo{grid-column:auto}}
 .da-agg{border:3px solid #ff2bd6;background:#f9ff5c;border-radius:10px;text-align:center;padding:8px 10px;color:#b4009f}
 .da-agg div{font-size:19px}
 .da-agg b{display:block;font-size:24px;font-weight:500;margin-top:2px}
@@ -3487,10 +3488,10 @@ Object.assign(DA_DIM, { mese: 'Mese', sett: 'Week', stag: 'Stagione' });
 function corpoTrend(pag) {
   const mese = pag === 'mese';
   return `<div class="da-tela dt">${intestazioneHtml('da-int', false)}
+    <div class="dt-slicer" id="dt-slicer"></div>
     <div class="da-riga t1">
       <section class="da-pan"><h3>${mese ? 'Trend Mensile' : 'Trend Settimanale'}</h3><div class="da-svg" id="dt-area"></div></section>
       <div class="da-destra">
-        <div class="dt-slicer" id="dt-slicer"></div>
         <section class="da-pan dt-side">${mese ? '<div class="dt-kpi" id="dt-kpi"></div>' : '<h3>Responsabilità</h3><div class="da-svg" id="dt-torta"></div>'}</section>
       </div></div>
     <div class="da-riga t2">
@@ -3522,10 +3523,28 @@ function disegnaTrend() {
     return `<div class="dt-sl"><label>${tit}</label><select data-sl="${k}"><option value="">Tutt${k === 'mese' || k === 'rep' ? 'i' : 'e'}</option>${l.length > 1 ? `<option value="__" selected>${l.length} voci</option>` : ''}${ops.map(([v, txt]) => `<option value="${esc(v)}" ${l.length === 1 && l[0] === v ? 'selected' : ''}>${esc(txt)}</option>`).join('')}</select></div>`;
   };
   const opResp = (d.responsabilita || []).map(x => [x.nome || '', x.nome || DA_SENZA]), opRep = (d.reparti || []).map(x => [x.nome || '', x.nome || '—']).sort((a, b) => a[1].localeCompare(b[1]));
-  $('#dt-slicer').innerHTML = mese ? [
-    sl('mese', 'Mese', (d.serie || []).map(x => [x.k, MESI_IT[Number(x.k) - 1] || x.k])),
-    sl('resp', 'Responsabilità', opResp), sl('rep', 'Reparto', opRep)].join('')
-    : sl('rep', 'Reparto', opRep) + `<div class="dt-sl dt-week"><label>Week</label><div class="riga-flex" style="gap:6px;flex-wrap:nowrap"><input type="number" id="dt-s1" min="1" max="${d.settMax}" value="${d.s1}" title="Dalla settimana"><input type="number" id="dt-s2" min="1" max="${d.settMax}" value="${d.s2}" title="Alla settimana"></div></div>`;
+  // Motivazione e Articolo / Descrizione: elenchi lunghi, si scrive per cercare
+  const slT = (k, tit, ops, largo) => {
+    const l = sel[k] || [], o = l.length === 1 && ops.find(x => x[0] === l[0]), cur = l.length === 1 ? (o ? o[1] : l[0]) : '';
+    (S.cache.dtOps || (S.cache.dtOps = {}))[k] = ops;
+    return `<div class="dt-sl${largo ? ' dt-largo' : ''}"><label>${tit}</label><input data-slt="${k}" list="dl-dt-${k}" value="${esc(cur)}" placeholder="${l.length > 1 ? l.length + ' voci scelte' : 'Tutte · scrivi per cercare'}" autocomplete="off" title="${esc(cur)}"><datalist id="dl-dt-${k}">${ops.map(x => `<option value="${esc(x[1])}">`).join('')}</datalist></div>`;
+  };
+  const opMot = (d.motivazioni || []).map(x => [x.nome || '', x.nome || '(vuota)']).sort((a, b) => a[1].localeCompare(b[1]));
+  const opArt = (d.articoli || []).map(x => [x.nome || '', x.sku && x.sku !== x.nome ? x.sku + ' · ' + (x.nome || '') : (x.nome || '(vuota)')]).sort((a, b) => a[1].localeCompare(b[1]));
+  const week = `<div class="dt-sl dt-week"><label>Week</label><div class="riga-flex" style="gap:6px;flex-wrap:nowrap"><input type="number" id="dt-s1" min="1" max="${d.settMax}" value="${d.s1}" title="Dalla settimana"><input type="number" id="dt-s2" min="1" max="${d.settMax}" value="${d.s2}" title="Alla settimana"></div></div>`;
+  $('#dt-slicer').innerHTML = (mese ? sl('mese', 'Mese', (d.serie || []).map(x => [x.k, MESI_IT[Number(x.k) - 1] || x.k])) : week)
+    + sl('rep', 'Reparto', opRep) + sl('resp', 'Responsabilità', opResp) + slT('mot', 'Motivazione', opMot, true) + slT('descr', 'Articolo / Descrizione', opArt, true);
+  $$('#dt-slicer input[data-slt]').forEach(el => {
+    el.addEventListener('focus', () => { el.dataset.prima = el.value; el.select(); });
+    el.addEventListener('change', () => {
+      const k = el.dataset.slt, txt = el.value.trim();
+      if (!txt) { delete S.filtri.da.sel[k]; return caricaTrend(true); }
+      const o = (S.cache.dtOps[k] || []).find(x => x[1] === txt) || (S.cache.dtOps[k] || []).find(x => x[1].toLowerCase() === txt.toLowerCase());
+      if (!o) { el.value = el.dataset.prima || ''; return toast('Scegli una voce dall\'elenco', 'err'); }
+      S.filtri.da.sel = Object.assign(S.filtri.da.sel || {}, { [k]: [o[0]] }); caricaTrend(true);
+    });
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') el.blur(); });
+  });
   $$('#dt-slicer select').forEach(el => el.addEventListener('change', () => {
     const k = el.dataset.sl, v = el.value; if (v === '__') return;
     if (v === '') delete S.filtri.da.sel[k]; else S.filtri.da.sel = Object.assign(S.filtri.da.sel || {}, { [k]: [v] });
@@ -3539,11 +3558,11 @@ function disegnaTrend() {
   if (mese) {
     const b = d.borse || {}, mesiSel = sel.mese || [];
     const borse = b.valore === null || b.valore === undefined ? null : mesiSel.length ? (Object.keys(b.mesi || {}).length ? mesiSel.reduce((a, m) => a + (Number((b.mesi || {})[m]) || 0), 0) : null) : Number(b.valore);
-    const pz = Number(t.pz) || 0, eur = Number(t.eur) || 0;
-    const nota = borse === null ? esc(b.messaggio || 'Borse non disponibili') : `Borse nette ${esc(d.anno)}${mesiSel.length ? ' · ' + mesiSel.map(m => MESI_IT[Number(m) - 1]).join(', ') : ''} · da NEXUS`;
-    $('#dt-kpi').innerHTML = `<div class="dt-tile ko"><span>Pz KO</span><b>${fmtN(Math.round(pz))}</b><small>${borse ? pct(pz / borse) + ' delle borse' : '&nbsp;'}</small></div>
+    const pz = Number(t.pz) || 0, eur = Number(t.eur) || 0, soloMese = Object.keys(sel).every(k => k === 'mese'); // le borse non si dividono per reparto, motivazione o articolo
+    const nota = borse === null ? esc(b.messaggio || 'Borse non disponibili') : `Borse nette ${esc(d.anno)}${mesiSel.length ? ' · ' + mesiSel.map(m => MESI_IT[Number(m) - 1]).join(', ') : ''}${soloMese ? '' : ' · tutte le linee'} · da NEXUS`;
+    $('#dt-kpi').innerHTML = `<div class="dt-tile ko"><span>Pz KO</span><b>${fmtN(Math.round(pz))}</b><small>${borse && soloMese ? pct(pz / borse) + ' delle borse' : '&nbsp;'}</small></div>
       <div class="dt-tile borse"><span>Borse Prodotte</span><b>${borse === null ? '—' : fmtN(Math.round(borse))}</b><small title="${nota}">${nota}</small></div>
-      <div class="dt-tile eur"><span>Totale €</span><b>${fmtEur0(eur)}</b><small>${borse ? fmt(eur / borse, 2) + ' € a borsa' : '&nbsp;'}</small></div>`;
+      <div class="dt-tile eur"><span>Totale €</span><b>${fmtEur0(eur)}</b><small>${borse && soloMese ? fmt(eur / borse, 2) + ' € a borsa' : '&nbsp;'}</small></div>`;
   }
   // voci della torta: stessi colori del Riepilogo (il colore segue la responsabilità); oltre 7 voci la torta raggruppa in "Altre"
   const voci = (d.responsabilita || []).filter(x => x.pz > 0).map(x => ({ nome: x.nome || DA_SENZA, k: x.nome || '', v: Number(x.pz) }));
@@ -3616,7 +3635,7 @@ function svgArea(punti, W, H) {
     const on = p.stato === 'da-on', off = filtro && !on, lontano = j => Math.abs(i - j) >= ogniV;
     const mostra = on || i === iMax || i === n - 1 || (i % ogniV === 0 && lontano(iMax) && lontano(n - 1)); // sempre il massimo e l'ultimo
     if (on || p.v) out += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${on ? 6 : 3.5}" style="fill:var(--da-linea)" ${on ? 'stroke="#111" stroke-width="2"' : ''} ${off ? 'opacity=".35"' : ''}/>`;
-    if (mostra) {
+    if (mostra && (p.v || on)) { // gli zeri non hanno l'etichetta
       const w = larghezzaTesto(vals[i], fs) + 12, X = Math.max(2, Math.min(W - w - 2, p.x - w / 2)), Y = Math.max(2, p.y - chipH - 8);
       out += `<g ${off ? 'opacity=".4"' : ''}><rect x="${X.toFixed(1)}" y="${Y.toFixed(1)}" width="${w.toFixed(1)}" height="${chipH}" rx="4" style="fill:var(--da-chiaro)"/><text x="${(X + w / 2).toFixed(1)}" y="${(Y + chipH / 2 + fs / 2 - 2).toFixed(1)}" font-size="${fs}" text-anchor="middle" fill="#111" ${on ? 'font-weight="700"' : ''}>${vals[i]}</text></g>`;
     }
