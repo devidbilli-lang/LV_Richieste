@@ -613,7 +613,11 @@ tr.sel td{background:#fff4d6!important}
 .dt-sl{flex:1;min-width:0;border:3px solid var(--da-bordo);border-radius:10px;background:var(--da-chiaro);padding:6px 10px 8px}
 .dt-sl label{display:block;font-size:14px;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dt-sl select,.dt-sl input{width:100%;min-width:0;padding:5px 6px;font-size:13.5px}
-.dt-sl input[data-slt]{text-overflow:ellipsis}
+.dt-msel{width:100%;display:flex;align-items:center;gap:6px;border:1px solid var(--bordo);background:#fff;border-radius:6px;padding:5px 8px;font-size:13.5px;cursor:pointer;text-align:left;min-width:0;color:#111}
+.dt-msel span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dt-msel i{font-style:normal;color:var(--tenue);font-size:11px}
+.dt-msel.att{border-color:#111;font-weight:600}
+.pop.dt-pop{width:370px}
 .dt-side{flex:1}
 .dt-kpi{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-height:0}
 .dt-tile{border:3px solid;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px 6px;min-width:0}
@@ -630,6 +634,12 @@ tr.sel td{background:#fff4d6!important}
 .dt-lista .barra{display:block;height:18px;background:var(--da-chiaro);border:1px solid var(--da-linea);border-radius:2px;min-width:2px;flex:none}
 .dt-lista .v{flex:none}
 .dt-lista td.eur{width:84px;color:#e60000;text-align:left}
+.dt-lista td.pz{width:84px;color:#444;text-align:left}
+.dt-lista .v.eur-t{color:#e60000}
+.dt-ord{align-self:flex-end;margin:-4px 0 4px;display:inline-flex;border:2px solid var(--da-bordo);border-radius:999px;overflow:hidden;background:#fff;z-index:2}
+.dt-ord button{border:0;background:transparent;padding:3px 10px;font-size:12.5px;cursor:pointer;color:var(--tenue);font-weight:600}
+.dt-ord button+button{border-left:2px solid var(--da-bordo)}
+.dt-ord button.att{background:var(--da-bordo);color:#111}
 .dt-lista tbody tr:hover td{background:#f4f4f4}
 .dt-lista tr.da-off td{opacity:.38}
 .dt-lista tr.da-on td{font-weight:700}
@@ -3133,7 +3143,7 @@ function disegnaAvanzamentoBase() {
       <td class="wrap">${isMag() ? `<span style="cursor:pointer" onclick="modificaNote(${i})">${esc(q.note || '') || '<span class="sub">+ nota</span>'}</span>` : esc(q.note || '')}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function chiudiPop() { const p = $('#pop'); if (p) p.remove(); }
-document.addEventListener('mousedown', e => { const p = $('#pop'); if (p && !p.contains(e.target) && !e.target.closest('.cella-rep, .av-filtro')) chiudiPop(); });
+document.addEventListener('mousedown', e => { const p = $('#pop'); if (p && !p.contains(e.target) && !e.target.closest('.cella-rep, .av-filtro, .dt-msel')) chiudiPop(); });
 function popRep(ev, i, k) {
   chiudiPop();
   const q = S.cache.rich[i], rep = repInfo(k);
@@ -3472,13 +3482,16 @@ function svgBarre(voci, W, H) {
   const max = Math.max(...voci.map(x => x.v)), passo = (W - sx - dx) / n, bw = Math.max(6, passo - Math.max(3, passo * 0.08));
   return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Pz KO per reparto">
     <line x1="${sx}" x2="${W - dx}" y1="${base}" y2="${base}" stroke="#c9c9c9"/>
-    ${voci.map((x, i) => {
-      const h = Math.max(1, (x.v / max) * (base - top)), X = sx + i * passo + (passo - bw) / 2, cxx = X + bw / 2, tip = `<b>${esc(x.nome)}</b><br>Pz KO ${fmtN(Math.round(x.v))}`;
+    ${(() => { const fatte = []; return voci.map((x, i) => {
+      const h = Math.max(1, (x.v / max) * (base - top)), X = sx + i * passo + (passo - bw) / 2, cxx = X + bw / 2, tip = x.tip || `<b>${esc(x.nome)}</b><br>Pz KO ${fmtN(Math.round(x.v))}`;
       return `<rect x="${X.toFixed(1)}" y="${(base - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="#fbbf93" stroke="#f08a4b" stroke-width="1.5" data-tip="${esc(tip)}" ${x.attr || ""}/>`
-        + `<text x="${cxx.toFixed(1)}" y="${(base - h - 6).toFixed(1)}" font-size="${fs}" text-anchor="middle" fill="#222">${fmtN(Math.round(x.v))}</text>`
+        + (() => { // valore sopra la barra solo se non si sovrappone a uno già scritto (passandoci sopra si legge sempre)
+        const lab = x.et || fmtN(Math.round(x.v)), w = larghezzaTesto(lab, fs), y = base - h - 6, bx = { a: cxx - w / 2 - 2, b: cxx + w / 2 + 2, t: y - fs, u: y + 2 };
+        if (fatte.some(q => bx.a < q.b && bx.b > q.a && bx.t < q.u && bx.u > q.t)) return ''; fatte.push(bx);
+        return `<text x="${cxx.toFixed(1)}" y="${y.toFixed(1)}" font-size="${fs}" text-anchor="middle" fill="#222">${lab}</text>`; })()
         + (dritti ? `<text x="${cxx.toFixed(1)}" y="${base + fs + 6}" font-size="${fs}" text-anchor="middle" fill="#222" data-tip="${esc(tip)}" ${x.attr || ''}>${esc(nomi[i])}</text>`
           : `<text transform="translate(${(cxx + 4).toFixed(1)} ${base + 12}) rotate(-35)" font-size="${fs}" text-anchor="end" fill="#222" data-tip="${esc(tip)}" ${x.attr || ''}>${esc(nomi[i])}</text>`);
-    }).join('')}</svg>`;
+    }).join(''); })()}</svg>`;
 }
 /* ===================== DATA ANALYTICS · TREND MENSILE / SETTIMANALE (come i report Power BI) =====================
    Area dei Pz KO per mese o per settimana, filtri in alto a destra, Motivazioni, Componenti e Segnalazione Reparti.
@@ -3486,6 +3499,16 @@ function svgBarre(voci, W, H) {
 const MESI_IT = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
 const nomeValDa = (k, v) => k === 'mese' ? MESI_IT[Number(v) - 1] || v : k === 'sett' ? 'Week ' + v : (v || (k === 'resp' ? DA_SENZA : '—'));
 Object.assign(DA_DIM, { mese: 'Mese', sett: 'Week', stag: 'Stagione' });
+// ordinamento di Motivazioni, Componenti e Segnalazione Reparti: per Pz KO o per Totale € (resta scelto)
+const ordT = k => ((S.filtri.da.ordT || {})[k]) || 'pz';
+const ordDt = k => `<div class="dt-ord no-print" data-k="${k}" title="Ordina per">${[['pz', 'Pz KO'], ['eur', '€']].map(([o, t]) => `<button type="button" data-o="${o}" class="${ordT(k) === o ? 'att' : ''}">${t}</button>`).join('')}</div>`;
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('.dt-ord button'); if (!b) return;
+  e.stopPropagation(); const k = b.closest('.dt-ord').dataset.k;
+  S.filtri.da.ordT = Object.assign(S.filtri.da.ordT || {}, { [k]: b.dataset.o });
+  $$(`.dt-ord[data-k="${k}"] button`).forEach(x => x.classList.toggle('att', x === b));
+  if (S.cache.dt) { const box = $(k === 'mot' ? '#dt-mot' : '#dt-comp'); disegnaTrend(); if (box && k !== 'rep') { const nb = $(k === 'mot' ? '#dt-mot' : '#dt-comp'); if (nb) nb.scrollTop = 0; } }
+}, true);
 function corpoTrend(pag) {
   const mese = pag === 'mese';
   return `<div class="da-tela dt">${intestazioneHtml('da-int', false)}
@@ -3496,9 +3519,9 @@ function corpoTrend(pag) {
         <section class="da-pan dt-side">${mese ? '<div class="dt-kpi" id="dt-kpi"></div>' : '<h3>Responsabilità</h3><div class="da-svg" id="dt-torta"></div>'}</section>
       </div></div>
     <div class="da-riga t2">
-      <section class="da-pan"><h3>Motivazioni</h3><div class="da-scroll" id="dt-mot"></div></section>
-      <section class="da-pan"><h3>Componenti</h3><div class="da-scroll" id="dt-comp"></div></section>
-      <section class="da-pan"><h3>Segnalazione Reparti</h3><div class="da-svg" id="dt-rep"></div></section>
+      <section class="da-pan"><h3>Motivazioni</h3>${ordDt('mot')}<div class="da-scroll" id="dt-mot"></div></section>
+      <section class="da-pan"><h3>Componenti</h3>${ordDt('comp')}<div class="da-scroll" id="dt-comp"></div></section>
+      <section class="da-pan"><h3>Segnalazione Reparti</h3>${ordDt('rep')}<div class="da-svg" id="dt-rep"></div></section>
     </div></div>`;
 }
 async function caricaTrend(tieni) {
@@ -3520,41 +3543,27 @@ function disegnaTrend() {
   const d = S.cache.dt, t = d.totale || {}, sel = S.filtri.da.sel || {}, mese = d.tipo === 'mese';
   const righeTxt = Number(t.n) === 1 ? '1 riga' : `${fmtN(t.n || 0)} righe`;
   $('#da-info').textContent = d.vista === 'taglio' ? `Scarto Taglio · ${righeTxt} · ${fmt(t.min_taglio || 0, 0)} min di taglio` : righeTxt;
-  $('#da-sel').innerHTML = nSelDa() ? Object.entries(sel).map(([k, l]) => l.map(v => `<span class="da-chip" title="${esc(DA_DIM[k] || k)}">${esc(DA_DIM[k] || k)}: <b>${esc(nomeValDa(k, v))}</b><button type="button" onclick="togliSelDa('${k}', ${esc(JSON.stringify(v))})" title="Togli">✕</button></span>`).join('')).join('')
+  // un'etichetta per filtro: con più voci scelte si vede quante sono (passandoci sopra l'elenco)
+  $('#da-sel').innerHTML = nSelDa() ? Object.entries(sel).map(([k, l]) => l.length > 1
+      ? `<span class="da-chip" title="${esc(l.map(v => nomeValDa(k, v)).join('\n'))}">${esc(DA_DIM[k] || k)}: <b>${l.length} voci</b><button type="button" onclick="delete S.filtri.da.sel['${k}'];caricaAnalytics(true)" title="Togli">✕</button></span>`
+      : l.map(v => `<span class="da-chip" title="${esc(DA_DIM[k] || k)}">${esc(DA_DIM[k] || k)}: <b>${esc(nomeValDa(k, v))}</b><button type="button" onclick="togliSelDa('${k}', ${esc(JSON.stringify(v))})" title="Togli">✕</button></span>`).join('')).join('')
     + `<a href="#" onclick="togliSelDa();return false">togli filtri</a>` : '<span class="sub da-sug">Clic su una voce per filtrare · Ctrl+clic per aggiungerne altre</span>';
-  // filtri in alto a destra (come gli slicer di Power BI): "Tutti" o una voce; con più voci scelte dai grafici si vede "n voci"
-  const sl = (k, tit, ops) => {
+  // filtri (come gli slicer di Power BI): in ognuno si possono spuntare più voci; nessuna spunta = tutte
+  const slM = (k, tit, ops, alfa, largo) => {
     const l = sel[k] || [];
-    return `<div class="dt-sl"><label>${tit}</label><select data-sl="${k}"><option value="">Tutt${k === 'mese' || k === 'rep' ? 'i' : 'e'}</option>${l.length > 1 ? `<option value="__" selected>${l.length} voci</option>` : ''}${ops.map(([v, txt]) => `<option value="${esc(v)}" ${l.length === 1 && l[0] === v ? 'selected' : ''}>${esc(txt)}</option>`).join('')}</select></div>`;
+    if (alfa) ops = [...ops].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+    l.forEach(v => { if (!ops.some(o => o[0] === v)) ops.unshift([v, nomeValDa(k, v), 0]); }); // voci scelte che con gli altri filtri non hanno righe: restano in elenco
+    (S.cache.dtOps || (S.cache.dtOps = {}))[k] = { tit, ops };
+    const testo = o => o ? o[1] : '', scelte = l.map(v => testo(ops.find(o => o[0] === v)));
+    const txt = !l.length ? (k === 'mese' || k === 'rep' ? 'Tutti' : 'Tutte') : l.length === 1 ? scelte[0] : `${l.length} scelt${k === 'mese' || k === 'rep' ? 'i' : 'e'}`;
+    return `<div class="dt-sl${largo ? ' dt-largo' : ''}"><label>${tit}</label><button type="button" class="dt-msel${l.length ? ' att' : ''}" data-ms="${k}" title="${esc(scelte.join('\n') || 'Tutte le voci')}"><span>${esc(txt)}</span><i>▾</i></button></div>`;
   };
-  const opResp = (d.responsabilita || []).map(x => [x.nome || '', x.nome || DA_SENZA]), opRep = (d.reparti || []).map(x => [x.nome || '', x.nome || '—']).sort((a, b) => a[1].localeCompare(b[1]));
-  // Motivazione e Articolo / Descrizione: elenchi lunghi, si scrive per cercare
-  const slT = (k, tit, ops, largo) => {
-    const l = sel[k] || [], o = l.length === 1 && ops.find(x => x[0] === l[0]), cur = l.length === 1 ? (o ? o[1] : l[0]) : '';
-    (S.cache.dtOps || (S.cache.dtOps = {}))[k] = ops;
-    return `<div class="dt-sl${largo ? ' dt-largo' : ''}"><label>${tit}</label><input data-slt="${k}" list="dl-dt-${k}" value="${esc(cur)}" placeholder="${l.length > 1 ? l.length + ' voci scelte' : 'Tutte · scrivi per cercare'}" autocomplete="off" title="${esc(cur)}"><datalist id="dl-dt-${k}">${ops.map(x => `<option value="${esc(x[1])}">`).join('')}</datalist></div>`;
-  };
-  const opMot = (d.motivazioni || []).map(x => [x.nome || '', x.nome || '(vuota)']).sort((a, b) => a[1].localeCompare(b[1]));
-  const opArt = (d.articoli || []).map(x => [x.nome || '', x.sku && x.sku !== x.nome ? x.sku + ' · ' + (x.nome || '') : (x.nome || '(vuota)')]).sort((a, b) => a[1].localeCompare(b[1]));
+  const opResp = (d.responsabilita || []).map(x => [x.nome || '', x.nome || DA_SENZA, x.pz]), opRep = (d.reparti || []).map(x => [x.nome || '', x.nome || '—', x.pz]);
+  const opMot = (d.motivazioni || []).map(x => [x.nome || '', x.nome || '(vuota)', x.pz]);
+  const opArt = (d.articoli || []).map(x => [x.nome || '', x.sku && x.sku !== x.nome ? x.sku + ' · ' + (x.nome || '') : (x.nome || '(vuota)'), x.pz]);
   const week = `<div class="dt-sl dt-week"><label>Week</label><div class="riga-flex" style="gap:6px;flex-wrap:nowrap"><input type="number" id="dt-s1" min="1" max="${d.settMax}" value="${d.s1}" title="Dalla settimana"><input type="number" id="dt-s2" min="1" max="${d.settMax}" value="${d.s2}" title="Alla settimana"></div></div>`;
-  $('#dt-slicer').innerHTML = (mese ? sl('mese', 'Mese', (d.serie || []).map(x => [x.k, MESI_IT[Number(x.k) - 1] || x.k])) : week)
-    + sl('rep', 'Reparto', opRep) + sl('resp', 'Responsabilità', opResp) + slT('mot', 'Motivazione', opMot, true) + slT('descr', 'Articolo / Descrizione', opArt, true);
-  $$('#dt-slicer input[data-slt]').forEach(el => {
-    el.addEventListener('focus', () => { el.dataset.prima = el.value; el.select(); });
-    el.addEventListener('change', () => {
-      const k = el.dataset.slt, txt = el.value.trim();
-      if (!txt) { delete S.filtri.da.sel[k]; return caricaTrend(true); }
-      const o = (S.cache.dtOps[k] || []).find(x => x[1] === txt) || (S.cache.dtOps[k] || []).find(x => x[1].toLowerCase() === txt.toLowerCase());
-      if (!o) { el.value = el.dataset.prima || ''; return toast('Scegli una voce dall\'elenco', 'err'); }
-      S.filtri.da.sel = Object.assign(S.filtri.da.sel || {}, { [k]: [o[0]] }); caricaTrend(true);
-    });
-    el.addEventListener('keydown', e => { if (e.key === 'Enter') el.blur(); });
-  });
-  $$('#dt-slicer select').forEach(el => el.addEventListener('change', () => {
-    const k = el.dataset.sl, v = el.value; if (v === '__') return;
-    if (v === '') delete S.filtri.da.sel[k]; else S.filtri.da.sel = Object.assign(S.filtri.da.sel || {}, { [k]: [v] });
-    caricaTrend(true);
-  }));
+  $('#dt-slicer').innerHTML = (mese ? slM('mese', 'Mese', (d.serie || []).map(x => [x.k, MESI_IT[Number(x.k) - 1] || x.k, x.pz])) : week)
+    + slM('rep', 'Reparto', opRep, true) + slM('resp', 'Responsabilità', opResp, true) + slM('mot', 'Motivazione', opMot, true, true) + slM('descr', 'Articolo / Descrizione', opArt, true, true);
   $$('#dt-s1, #dt-s2').forEach(el => el.addEventListener('change', () => {
     const a = Math.max(1, Math.min(d.settMax, parseInt($('#dt-s1').value, 10) || 1)), b = Math.max(a, Math.min(d.settMax, parseInt($('#dt-s2').value, 10) || d.settMax));
     S.filtri.da.s1 = a === 1 ? '' : a; S.filtri.da.s2 = b === d.settMax ? '' : b; caricaTrend(true);
@@ -3584,17 +3593,49 @@ function disegnaTrend() {
       attr: `${attrDa(mese ? 'mese' : 'sett', [val])}`, stato: statoDa(mese ? 'mese' : 'sett', [val]) });
   }
   S.cache.dtGraf = { punti, torta: top, totPz: voci.reduce((a, x) => a + x.v, 0),
-    reparti: (d.reparti || []).filter(x => x.pz > 0).map(x => ({ nome: x.nome, v: Number(x.pz), attr: `${attrDa('rep', [x.nome || ''])} class="${statoDa('rep', [x.nome || ''])}"` })) };
+    reparti: (d.reparti || []).map(x => { const pz = Number(x.pz) || 0, eur = Number(x.eur) || 0, euro = ordT('rep') === 'eur';
+      return { nome: x.nome, v: euro ? eur : pz, et: euro ? eurCorto(eur) : fmtN(Math.round(pz)), tip: `<b>${esc(x.nome || '—')}</b><br>Pz KO ${fmtN(Math.round(pz))}<br>Totale ${fmtEur0(eur)}`, attr: `${attrDa('rep', [x.nome || ''])} class="${statoDa('rep', [x.nome || ''])}"` }; })
+      .filter(x => x.v > 0).sort((a, b) => b.v - a.v) };
   disegnaGraficiDt();
-  const lista = (righe, dim) => {
+  const lista = (righe, dim) => { // la barra e il primo numero seguono l'ordinamento scelto (Pz KO o €), accanto l'altra misura
     if (!righe.length) return '<p class="sub" style="text-align:center;margin-top:40px">Nessun dato</p>';
-    const max = Math.max(...righe.map(x => Number(x.pz) || 0)) || 1;
-    return `<table class="dt-lista"><tbody>${righe.map(x => { const nm = x.nome || '', tip = `<b>${esc(nm || '(vuota)')}</b><br>Pz KO ${fmtN(Math.round(x.pz || 0))}<br>Totale ${fmtEur0(x.eur)}`;
-      return `<tr ${attrDa(dim, [nm])} class="${statoDa(dim, [nm])}" data-tip="${esc(tip)}"><td class="nm">${nm ? esc(nm) : '<i class="tenue">(vuota)</i>'}</td><td class="br"><span class="barra" style="width:calc((100% - 58px) * ${(Math.max(0, Number(x.pz) || 0) / max).toFixed(4)})"></span><span class="v">${fmtN(Math.round(x.pz || 0))}</span></td><td class="eur">${fmtEur0(x.eur)}</td></tr>`; }).join('')}</tbody></table>`;
+    const o = ordT(dim), val = x => Math.max(0, Number(x[o]) || 0), ord = [...righe].sort((a, b) => val(b) - val(a) || (Number(b.pz) || 0) - (Number(a.pz) || 0));
+    const max = Math.max(...ord.map(val)) || 1, euro = o === 'eur';
+    return `<table class="dt-lista${euro ? ' per-eur' : ''}"><tbody>${ord.map(x => { const nm = x.nome || '', tip = `<b>${esc(nm || '(vuota)')}</b><br>Pz KO ${fmtN(Math.round(x.pz || 0))}<br>Totale ${fmtEur0(x.eur)}`;
+      const pz = fmtN(Math.round(x.pz || 0)), eu = fmtEur0(x.eur);
+      return `<tr ${attrDa(dim, [nm])} class="${statoDa(dim, [nm])}" data-tip="${esc(tip)}"><td class="nm">${nm ? esc(nm) : '<i class="tenue">(vuota)</i>'}</td><td class="br"><span class="barra" style="width:calc((100% - ${euro ? 86 : 58}px) * ${(val(x) / max).toFixed(4)})"></span><span class="v${euro ? ' eur-t' : ''}">${euro ? eu : pz}</span></td><td class="${euro ? 'pz' : 'eur'}">${euro ? pz + ' pz' : eu}</td></tr>`; }).join('')}</tbody></table>`;
   };
   $('#dt-mot').innerHTML = lista(d.motivazioni || [], 'mot');
   $('#dt-comp').innerHTML = lista(d.componenti || [], 'comp');
 }
+const eurCorto = v => v >= 1e5 ? fmt(v / 1000, 0) + 'k €' : v >= 1000 ? fmt(v / 1000, 1) + 'k €' : fmt(v, 0) + ' €'; // etichette brevi sopra le barre
+// elenco a spunte di un filtro: si cerca scrivendo, si spuntano più voci anche in ricerche diverse, OK applica
+function dtPop(btn) {
+  const k = btn.dataset.ms, d = (S.cache.dtOps || {})[k]; if (!d) return;
+  const p0 = $('#pop'); if (p0 && p0.dataset.ms === k) return chiudiPop();
+  chiudiPop();
+  const scelti = new Set((S.filtri.da.sel || {})[k] || []), ops = d.ops;
+  const b = btn.getBoundingClientRect(), p = document.createElement('div');
+  p.className = 'pop pop-filtro dt-pop no-print'; p.id = 'pop'; p.dataset.ms = k;
+  p.style.top = (window.scrollY + b.bottom + 4) + 'px';
+  p.style.left = Math.max(8, Math.min(window.scrollX + b.left, window.scrollX + innerWidth - 380)) + 'px';
+  p.innerHTML = `<h4>${esc(d.tit)}</h4><input class="pf-cerca" placeholder="Cerca…" autocomplete="off">
+    <label class="pf-voce pf-tutti"><input type="checkbox"><b>Seleziona tutte quelle in elenco</b></label>
+    <div class="pf-lista">${ops.map((o, i) => `<label class="pf-voce"><input type="checkbox" data-i="${i}" ${scelti.has(o[0]) ? 'checked' : ''}><span title="${esc(o[1])}">${esc(o[1])}</span><small>${o[2] ? fmtN(Math.round(o[2])) : ''}</small></label>`).join('') || '<div class="sub" style="padding:6px">Nessuna voce</div>'}</div>
+    <div class="riga-flex" style="margin-top:10px;justify-content:space-between;flex-wrap:nowrap;gap:8px"><button class="btn picc" type="button" data-a="tutte" title="Toglie il filtro">Tutte</button><span class="sub ms-n"></span><button class="btn prim picc" type="button" data-a="ok">OK</button></div>`;
+  document.body.appendChild(p);
+  const q = p.querySelector('.pf-cerca'), tutti = p.querySelector('.pf-tutti input'), voci = [...p.querySelectorAll('.pf-lista .pf-voce')], visibili = () => voci.filter(l => !l.hidden);
+  const conta = () => { const n = voci.filter(l => l.querySelector('input').checked).length; p.querySelector('.ms-n').textContent = n ? `${fmtN(n)} scelt${n === 1 ? 'a' : 'e'}` : 'nessuna = tutte'; const v = visibili(), c = v.filter(l => l.querySelector('input').checked).length; tutti.checked = v.length > 0 && c === v.length; tutti.indeterminate = c > 0 && c < v.length; };
+  q.addEventListener('input', () => { const t = q.value.trim().toLowerCase(); voci.forEach(l => { l.hidden = !!t && !l.querySelector('span').textContent.toLowerCase().includes(t); }); conta(); });
+  tutti.addEventListener('change', () => { visibili().forEach(l => { l.querySelector('input').checked = tutti.checked; }); conta(); });
+  p.querySelector('.pf-lista').addEventListener('change', conta);
+  const applica = vals => { chiudiPop(); if (!vals.length) delete S.filtri.da.sel[k]; else S.filtri.da.sel = Object.assign(S.filtri.da.sel || {}, { [k]: vals }); caricaTrend(true); };
+  p.querySelector('[data-a="ok"]').addEventListener('click', () => applica(voci.filter(l => l.querySelector('input').checked).map(l => ops[Number(l.querySelector('input').dataset.i)][0])));
+  p.querySelector('[data-a="tutte"]').addEventListener('click', () => applica([]));
+  q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); p.querySelector('[data-a="ok"]').click(); } else if (e.key === 'Escape') chiudiPop(); });
+  conta(); q.focus({ preventScroll: true });
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('.dt-msel'); if (b) { e.stopPropagation(); dtPop(b); } }, true);
 function disegnaGraficiDt() {
   const g = S.cache.dtGraf, a = $('#dt-area'), r = $('#dt-rep'), t = $('#dt-torta'); if (!g || !a || !r) return;
   a.innerHTML = svgArea(g.punti, a.clientWidth, a.clientHeight);
