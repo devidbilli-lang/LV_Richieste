@@ -3245,7 +3245,7 @@ async function apriDettaglio(id) {
       <tbody>${righe.map((r, i) => `<tr>${isMag() ? `<td><input type="checkbox" class="sel-dett" value="${r.id}"></td>` : ''}<td>${esc(r.scheda)}</td><td>${dIt(r.data)}</td><td>${esc(r.componente || '')}</td><td class="n">${fmtN(r.pz_ko)}</td>
         <td>${esc(r.motivazione || '')}</td><td>${esc(r.operatore || '')}</td><td class="n">${fmt(r.totale_eur, 2)}</td><td><button class="icona" onclick="apriRiga(${i}, S.cache.righeDett)">✎</button></td></tr>`).join('')}</tbody></table></div>` : '<p class="sub">Nessuna riga collegata a questo N°.</p>'}`;
   modale(`Richiesta${q.tipo === 'accessori' ? ' accessori' : ''} N° ${esc(q.numero)}`, corpo, isMag() ? `
-      ${isAdmin() ? `<button class="btn peric" onclick="eliminaRichiesta(${id})">Elimina</button>` : ''}
+      ${isMag() ? `<button class="btn peric" onclick="eliminaRichiesta(${id})">Elimina</button>` : ''}
       ${righe.length ? `<button class="btn" onclick="scollegaRighe()">Scollega selezionate</button>` : ''}
       <div class="spazio" style="flex:1"></div>
       <button class="btn" onclick="S.filtri.modulo='${esc(q.numero)}';chiudiModale();vai('modulo')">Modulo</button>
