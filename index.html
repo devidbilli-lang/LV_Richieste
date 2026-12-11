@@ -199,6 +199,9 @@ th.ord{cursor:pointer;user-select:none}
 th.ord:hover{background:#f9c49b}
 .freccia{font-style:normal;font:9px/1 Arial,Helvetica,sans-serif;margin-left:5px;color:var(--testo)}
 .freccia.spenta{opacity:.25}
+/* Pz KO senza freccette (su/giù) nelle caselle */
+input[data-f="pz_ko"]::-webkit-outer-spin-button,input[data-f="pz_ko"]::-webkit-inner-spin-button,input[data-mm="pz_ko"]::-webkit-outer-spin-button,input[data-mm="pz_ko"]::-webkit-inner-spin-button,#e-pz::-webkit-outer-spin-button,#e-pz::-webkit-inner-spin-button,td[data-k="pz_ko"] input.ce-ed::-webkit-outer-spin-button,td[data-k="pz_ko"] input.ce-ed::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+input[data-f="pz_ko"],input[data-mm="pz_ko"],#e-pz,td[data-k="pz_ko"] input.ce-ed{-moz-appearance:textfield;appearance:textfield}
 tr.riga-mod .mod-seg{display:inline-block;font-size:14px;color:#111;padding:0 4px}
 .testata-riga .testata-az{grid-column:3;justify-self:start;display:flex;align-items:center;gap:6px;white-space:nowrap}
 .testata-az .btn{padding:5px 12px;font-size:13px}
