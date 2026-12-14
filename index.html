@@ -854,6 +854,7 @@ async function api(path, { method = 'GET', body, query, tentativo = 0 } = {}) {
   try {
     res = await fetch(url, { method, headers: { 'Content-Type': 'application/json', ...(S.token ? { Authorization: 'Bearer ' + S.token } : {}) }, body: body ? JSON.stringify(body) : undefined });
   } catch (e) { throw new Error('Server non raggiungibile. Controlla la connessione.'); }
+  const nuovo = res.headers.get('X-Token'); if (nuovo && S.token) S.token = nuovo; // gettone rinnovato finché l'app è in uso
   let data;
   try { data = await res.json(); } catch (e) { data = { errore: 'Risposta non valida dal server (' + res.status + ')' }; }
   if (res.status === 401 && S.token && path !== '/api/login') { esci(true); throw new Error(data.errore || 'Sessione scaduta'); }
@@ -927,7 +928,7 @@ function prepAnagrafiche(a) {
   $('#dl-articoli').innerHTML = [...S.compPerPf.keys()].map(pf => `<option value="${esc(pf + ' — ' + (S.art.get(pf) || ''))}">`).join('');
   $('#dl-componenti').innerHTML = [...S.compSet].map(k => `<option value="${esc(k)}">`).join('');
 }
-async function caricaAnagrafiche() { prepAnagrafiche(await api('/api/anagrafiche')); }
+async function caricaAnagrafiche() { if (S.profilo && S.profilo.ruolo === 'it') return; prepAnagrafiche(await api('/api/anagrafiche')); } // IT: solo la Sicurezza
 // logo DiMar fisso; in testata piccolo a sinistra con la linea nera che arriva a fine foglio
 const LOGO_DIMAR = 'data:image/png;base64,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';
 // sotto la linea: il logo caricato (una volta sola, dall'amministratore) a sinistra e la data al centro
@@ -1063,11 +1064,18 @@ async function schermataLogin() {
   await caricaLogo();
   const ll = $('#login-logo'); if (ll) { ll.innerHTML = logoLogin(); logoLoginRitaglia(); }
 }
+// Email di Cloudflare Zero Trust di chi ha aperto la pagina: Cloudflare la dà sullo stesso indirizzo della pagina
+// (/cdn-cgi/access/get-identity). Vuota se la pagina non è dietro Zero Trust. Al massimo 1,5 secondi di attesa.
+const ZT_EMAIL = (async () => { try {
+  const r = await Promise.race([fetch('/cdn-cgi/access/get-identity', { credentials: 'same-origin', cache: 'no-store' }), new Promise(ok => setTimeout(() => ok(null), 4000))]);
+  if (!r || !r.ok) return ''; const j = await r.json(); return String((j && j.email) || '').slice(0, 160);
+} catch (e) { return ''; } })();
+const emailZT = () => Promise.race([ZT_EMAIL, new Promise(ok => setTimeout(() => ok(''), 1500))]);
 async function entra() {
   const password = $('#l-pw').value;
   if (!password) { $('#l-pw').focus(); return toast('Inserisci la password', 'err'); }
   try {
-    const r = await api('/api/login', { method: 'POST', body: { password, ultimo: store.get('rlv_ultimo') || '' } });
+    const r = await api('/api/login', { method: 'POST', body: { password, zt: await emailZT(), ultimo: store.get('rlv_ultimo') || '' } });
     S.token = r.token; S.profilo = r.profilo;
     store.set('rlv_ultimo', r.profilo.nome); // solo per riconoscere prima la password su questo dispositivo, non la sessione
     await caricaAnagrafiche();
@@ -1084,16 +1092,18 @@ function esci(scaduta) {
 /* ---------- struttura app ---------- */
 // Preparazione DG, Tingitura e RMA: riepilogo dei Pz KO con la loro responsabilità da tutti i fogli
 const RESPONSABILITA = ['Preparazione', 'Tingitura', 'RMA'];
-const NOMI_RUOLI = { scheda: 'Linea (solo il suo foglio)', magazzino: 'Collaboratore', admin: 'Amministratore' };
+const NOMI_RUOLI = { scheda: 'Linea (solo il suo foglio)', magazzino: 'Collaboratore', admin: 'Amministratore', it: 'IT (solo Sicurezza)' };
+const BRAND_SIC = 'LV';
 function respProfilo() { return S.profilo && S.profilo.ruolo === 'scheda' ? ({ preparazione: 'Preparazione', tingitura: 'Tingitura', rma: 'RMA' })[S.profilo.chiusura] || '' : ''; }
 function voci() {
   const r = S.profilo.ruolo;
   const v = [];
+  if (r === 'it') return [['sicurezza', 'Sicurezza']];
   // admin: tutto · magazzino: Inserimento Dati di tutte le linee (vede e modifica), Da elaborare, Avanzamento, Modulo · linea: solo il proprio foglio (col suo nome)
   v.push(['foglio', r === 'scheda' ? S.profilo.nome : 'Inserimento Dati']);
   if (r !== 'scheda') { v.push(['elabora', 'Da elaborare']); v.push(['avanzamento', 'Avanzamento']); v.push(['modulo', 'Modulo']); }
   if (r === 'admin' || respProfilo()) v.push(['responsabilita', r === 'scheda' ? 'Riepilogo ' + respProfilo() : 'Responsabilità']); // il magazzino non la vede; l'amministratore: tutte; le linee: la loro
-  if (r === 'admin') { v.push(['analytics', 'Data Analytics']); v.push(['anagrafiche', 'Database']); v.push(['profili', 'Profili']); v.push(['import', 'Importa']); }
+  if (r === 'admin') { v.push(['analytics', 'Data Analytics']); v.push(['anagrafiche', 'Database']); v.push(['profili', 'Profili']); v.push(['import', 'Importa']); v.push(['sicurezza', 'Sicurezza']); }
   return v;
 }
 /* ===================== AGGIORNAMENTO QUASI IN TEMPO REALE =====================
@@ -1108,6 +1118,7 @@ const RICARICA_VISTA = {
   modulo: () => { if (!S.cache.modulo) return; S.cache.modulo = null; return caricaModulo(); },
   responsabilita: () => caricaResponsabilita(),
   analytics: () => caricaAnalytics(),
+  sicurezza: () => caricaSicurezza(),
 };
 // mentre si scorre una tabella l'aggiornamento dagli altri aspetta: ridisegnarla a metà dello scorrimento la faceva saltare
 let ultimoScorrimento = 0, tmScorre = null;
@@ -1147,7 +1158,8 @@ async function controllaNovita() {
   if (!S.token || document.hidden || S.controllo) return;
   S.controllo = true;
   try {
-    const { v, a } = await api('/api/versione');
+    const { v, a, s } = await api('/api/versione');
+    if (s !== undefined) { badgeSic(s); if (S.sicLetti !== undefined && s > S.sicLetti && S.vista === 'sicurezza') caricaSicurezza(); S.sicLetti = s; }
     if (S.versione === undefined) { S.versione = v; S.versioneAna = a; }
     else {
       if (v !== S.versione) { S.versione = v; S.novita = true; if (isMag()) aggiornaContaElabora(); }
@@ -1160,7 +1172,7 @@ async function controllaNovita() {
 }
 // Anagrafiche cambiate (articolo, componente, motivazione, operatore nuovi…): si ricaricano quando servono davvero, cioè appena
 // l'utente entra in una casella per inserire dati, apre una riga o cambia sezione (non a ogni salvataggio: sono migliaia di righe).
-const SEZ_DB = ['anagrafiche', 'profili', 'import'];
+const SEZ_DB = ['anagrafiche', 'profili', 'import', 'sicurezza'];
 async function aggiornaAnaSeServe() {
   if (!S.anaVecchie || S.caricoAna || SEZ_DB.includes(S.vista)) return;
   S.caricoAna = true;
@@ -1186,7 +1198,7 @@ function mostraApp() {
   avviaNovita(); S.versione = undefined; controllaNovita(); // punto di partenza: i dati appena caricati
   const p = S.profilo;
   $('#app').innerHTML = `<header><div class="barra">
-    <nav id="nav">${voci().map(([k, t]) => `<button data-v="${k}" class="${['anagrafiche', 'profili', 'import'].includes(k) ? 't-grigio' : 't-arancio'}" onclick="vai('${k}')">${t}<span class="conta nascosto" id="c-${k}"></span></button>`).join('')}</nav>
+    <nav id="nav">${voci().map(([k, t]) => `<button data-v="${k}" class="${['anagrafiche', 'profili', 'import', 'sicurezza'].includes(k) ? 't-grigio' : 't-arancio'}" onclick="vai('${k}')">${t}<span class="conta nascosto" id="c-${k}"></span></button>`).join('')}</nav>
     <span class="spazio"></span>
     <div class="marchio-app"><small>LV_Richieste</small></div>
     <div id="presenti" class="presenti"></div>
@@ -1203,9 +1215,9 @@ function vai(v) {
   S.inMod = null; // cambiando sezione la riga in modifica si lascia
   S.vista = v; store.set('rlv_vista_' + S.profilo.nome, v);
   $$('#nav button').forEach(b => b.classList.toggle('att', b.dataset.v === v));
-  document.body.classList.toggle('sez-grigia', ['anagrafiche', 'profili', 'import'].includes(v)); // tabelle con intestazione grigia
+  document.body.classList.toggle('sez-grigia', ['anagrafiche', 'profili', 'import', 'sicurezza'].includes(v)); // tabelle con intestazione grigia
   chiudiPop();
-  const f = { foglio: vistaFoglio, elabora: vistaElabora, avanzamento: vistaAvanzamento, modulo: vistaModulo, responsabilita: vistaResponsabilita, analytics: vistaAnalytics, anagrafiche: vistaAnagrafiche, profili: vistaProfili, import: vistaImport }[v];
+  const f = { foglio: vistaFoglio, elabora: vistaElabora, avanzamento: vistaAvanzamento, modulo: vistaModulo, responsabilita: vistaResponsabilita, analytics: vistaAnalytics, anagrafiche: vistaAnagrafiche, profili: vistaProfili, import: vistaImport, sicurezza: vistaSicurezza }[v];
   $('#vista').innerHTML = '';
   f();
   aggiornaAnaSeServe(); // se nel frattempo sono cambiate le anagrafiche
@@ -5111,6 +5123,85 @@ async function delAna(id) {
   try { const r = await api(`/api/admin/tabella/${t}/${id}`, { method: 'DELETE' }); chiudiModale(); toast(r.componenti ? `Eliminato · ${fmtN(r.componenti)} componenti eliminati` : 'Eliminato', 'ok'); caricaAna(S.filtri.anaOff || 0, { mantieni: true }); caricaAnagrafiche(); }
   catch (e) { toast(e.message, 'err'); }
 }
+
+/* =====================================================================
+   SICUREZZA (amministratore e profilo IT) — come in NEXUS
+   ===================================================================== */
+const GRAVITA_SIC = { alta: ['Alta', 'background:var(--rosso-chiaro);color:var(--rosso)'], media: ['Media', 'background:var(--ambra-chiaro);color:var(--ambra)'], info: ['Info', 'background:var(--grigio-chiaro);color:var(--tenue)'] };
+const MOTIVI_SIC = { senza: 'Senza login', scaduto: 'Gettone scaduto', chiuso: 'Sessione chiusa', falso: 'Gettone falso', profilo: 'Profilo non attivo', chiave: 'Chiave sbagliata', it: 'IT fuori dalla Sicurezza' };
+const RUOLI_SIC = { admin: 'Amministratore', magazzino: 'Collaboratore', scheda: 'Linea', it: 'IT' };
+const quandoSic = ms => ms ? new Date(Number(ms)).toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
+function badgeSic(n) { const el = $('#c-sicurezza'); if (!el) return; el.textContent = fmtN(n); el.classList.toggle('nascosto', !n); }
+function tabSic(titolo, info, testa, righe, vuoto) {
+  return `<div class="card" style="margin-top:14px"><h3 style="margin:0 0 4px">${titolo}</h3>${info ? `<p class="sub" style="margin:0 0 10px">${info}</p>` : ''}
+    ${righe.length ? `<div class="tabwrap" style="max-height:340px;overflow:auto"><table><thead><tr>${testa.map(t => `<th>${t}</th>`).join('')}</tr></thead><tbody>${righe.join('')}</tbody></table></div>` : `<div class="vuoto" style="padding:14px">${vuoto}</div>`}</div>`;
+}
+async function vistaSicurezza() {
+  if (!$('#sic')) $('#vista').innerHTML = '<div id="sic"><div class="vuoto">Caricamento…</div></div>';
+  return caricaSicurezza();
+}
+async function caricaSicurezza() {
+  try {
+    const d = await api('/api/sicurezza');
+    if (S.vista !== 'sicurezza' || !$('#sic')) return;
+    S.cache.sic = d;
+    const da = d.allarmi.filter(a => !Number(a.letto)).length; badgeSic(da);
+    const ntfyCasuale = `dimar-${BRAND_SIC.toLowerCase()}-` + Array.from(crypto.getRandomValues(new Uint8Array(8)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+    const backupAdmin = d.backup_admin && Date.now() - d.backup_admin < 7 * 864e5;
+    $('#sic').innerHTML = `<div class="card"><div class="riga-flex" style="gap:10px;flex-wrap:wrap"><h2 style="margin:0;flex:1">Sicurezza</h2>
+        ${da ? `<button class="btn" onclick="sicLetti()">Segna ${da === 1 ? "l'allarme" : 'i ' + fmtN(da) + ' allarmi'} come letti</button>` : ''}
+        <button class="btn" style="background:var(--rosso);color:#fff;border-color:var(--rosso)" onclick="sicLoginTutti()">Fai rifare il login a tutti</button></div>
+      <p class="sub" style="margin:8px 0 0">Dopo il login ogni dispositivo riceve un gettone firmato valido ${d.durata_ore} ore, che si rinnova da solo finché l'app è in uso. Senza gettone il Worker non risponde.
+        Cambiando la password di un profilo, le sue sessioni aperte si chiudono. "Fai rifare il login a tutti" chiude subito tutte le sessioni (la tua resta aperta): usalo se vedi un allarme che non riconosci.
+        ${d.login_tutti ? `Ultima volta: ${quandoSic(d.login_tutti)}.` : ''}</p></div>
+      ${tabSic('Allarmi', 'Scattano per: 10 password sbagliate in 15 minuti dallo stesso indirizzo (o 30 in tutto), gettone falsificato, 5 chiavi sbagliate, 30 richieste rifiutate, login dall\'estero, da un indirizzo nuovo o senza Zero Trust, accesso con la CHIAVE_ADMIN.',
+        ['Quando', 'Gravità', 'Cosa è successo', 'Indirizzo', 'Paese'],
+        d.allarmi.map(a => { const g = GRAVITA_SIC[a.gravita] || GRAVITA_SIC.info; return `<tr style="${Number(a.letto) ? 'color:var(--tenue)' : 'font-weight:600'}"><td style="white-space:nowrap">${quandoSic(a.ts)}</td><td><span class="badge" style="${g[1]}">${g[0]}</span></td><td style="text-align:left;white-space:normal;min-width:320px">${esc(a.testo)}</td><td>${esc(a.ip)}</td><td>${esc(a.paese)}</td></tr>`; }),
+        'Nessun allarme.')}
+      ${tabSic('Accessi · ultimi 30 giorni', 'Ogni login riuscito, con l\'email di Cloudflare Zero Trust di chi ha aperto la pagina. "Senza Zero Trust" vuol dire che la pagina è stata aperta da un indirizzo non protetto.',
+        ['Quando', 'Profilo', 'Ruolo', 'Email Zero Trust', 'Indirizzo', 'Paese', 'Programma'],
+        d.accessi.map(a => `<tr><td style="white-space:nowrap">${quandoSic(a.ts)}</td><td><b>${esc(a.profilo)}</b></td><td>${esc(RUOLI_SIC[a.ruolo] || a.ruolo)}</td><td>${a.email ? esc(a.email) : '<span class="badge b-da">senza Zero Trust</span>'}</td><td>${esc(a.ip)}</td><td>${esc(a.paese)}</td><td>${esc(a.agente)}</td></tr>`),
+        'Nessun accesso registrato.')}
+      ${tabSic('Chiamate rifiutate · ultimi 7 giorni', 'Chi ha chiamato il Worker senza login, con un gettone scaduto o falso, o con una chiave sbagliata. Un gettone scaduto ogni tanto è normale (app rimasta aperta di notte).',
+        ['Giorno', 'Ultima', 'Indirizzo', 'Paese', 'Programma', 'Percorso', 'Motivo', 'Volte'],
+        d.chiamate.map(c => `<tr><td>${dIt(c.giorno)}</td><td style="white-space:nowrap">${quandoSic(c.ultimo)}</td><td>${esc(c.ip)}</td><td>${esc(c.paese)}</td><td>${esc(c.agente)}</td><td style="text-align:left">${esc(c.percorso)}</td><td>${esc(MOTIVI_SIC[c.motivo] || c.motivo)}</td><td>${fmtN(c.n)}</td></tr>`),
+        'Nessuna chiamata rifiutata.')}
+      <div class="card" style="margin-top:14px"><h3 style="margin:0 0 4px">Chiavi per chi non fa login</h3>
+        <p class="sub" style="margin:0 0 10px">Servono al backup notturno su Google Sheets, al posto della CHIAVE_ADMIN. Una chiave apre solo il backup; si vede una volta sola e nel database resta solo la sua impronta.</p>
+        ${backupAdmin ? `<p class="sub" style="margin:0 0 10px;color:var(--ambra);font-weight:600">⚠ Il backup notturno usa ancora la CHIAVE_ADMIN (ultimo uso ${quandoSic(d.backup_admin)}). Crea una chiave "Backup notturno" e mettila nello script Google come proprietà CHIAVE_BACKUP, poi togli CHIAVE_ADMIN dallo script.</p>` : ''}
+        <div class="riga-flex" style="gap:8px;flex-wrap:wrap"><input id="sic-k-nome" placeholder="A cosa serve (es. Backup notturno)" style="flex:1;min-width:220px"><button class="btn prim" onclick="sicCreaChiave()">Crea chiave</button></div>
+        ${d.chiavi.length ? `<div class="tabwrap" style="margin-top:10px"><table><thead><tr><th>Nome</th><th>Apre</th><th>Creata</th><th>Ultimo uso</th><th>Da indirizzo</th><th></th></tr></thead><tbody>
+          ${d.chiavi.map(k => `<tr><td><b>${esc(k.nome)}</b></td><td>Backup</td><td>${quandoSic(k.creata)}</td><td>${k.ultimo_uso ? quandoSic(k.ultimo_uso) : '<span class="badge b-no">mai</span>'}</td><td>${esc(k.ultimo_ip || '')}</td><td><button class="icona" title="Elimina la chiave" onclick="sicEliminaChiave(${k.id}, '${esc(String(k.nome).replace(/'/g, ''))}')">🗑</button></td></tr>`).join('')}</tbody></table></div>` : ''}</div>
+      <div class="card" style="margin-top:14px"><h3 style="margin:0 0 4px">Notifiche sul telefono</h3>
+        <p class="sub" style="margin:0 0 10px">Installa l'app gratuita <b>ntfy</b> (Android o iPhone), premi + e iscriviti al canale scritto qui sotto. Gli allarmi Alta e Media arrivano come notifica, senza nomi né email: solo ruolo, indirizzo e paese. Il nome del canale fa da password: deve essere difficile da indovinare.</p>
+        <div class="riga-flex" style="gap:8px;flex-wrap:wrap"><input id="sic-ntfy" value="${esc(d.ntfy)}" placeholder="${ntfyCasuale}" style="flex:1;min-width:220px;font-family:monospace">
+          ${d.ntfy ? '' : `<button class="btn" onclick="$('#sic-ntfy').value='${ntfyCasuale}'">Usa questo nome</button>`}
+          <button class="btn prim" onclick="sicSalvaNtfy()">Salva</button>${d.ntfy ? '<button class="btn" onclick="sicProvaNtfy()">Manda una prova</button>' : ''}</div></div>`;
+  } catch (e) { if (S.vista === 'sicurezza') toast(e.message, 'err'); }
+}
+async function sicLetti() { try { await api('/api/sicurezza/letti', { method: 'POST' }); badgeSic(0); S.sicLetti = 0; caricaSicurezza(); } catch (e) { toast(e.message, 'err'); } }
+async function sicLoginTutti() {
+  if (!confirm('Chiudere subito tutte le sessioni aperte?\n\nTutti (linee, magazzino, amministratori su altri dispositivi) dovranno rifare il login. La tua sessione resta aperta.')) return;
+  try { await api('/api/sicurezza/login-tutti', { method: 'POST' }); toast('Fatto: tutti gli altri devono rifare il login', 'ok'); caricaSicurezza(); } catch (e) { toast(e.message, 'err'); }
+}
+async function sicCreaChiave() {
+  const nome = $('#sic-k-nome').value.trim(); if (!nome) { $('#sic-k-nome').focus(); return toast('Scrivi a cosa serve la chiave', 'err'); }
+  try {
+    const r = await api('/api/sicurezza/chiavi', { method: 'POST', body: { nome } });
+    modale('Chiave · ' + esc(nome), `<p class="sub">Copiala adesso: <b>non si potrà più vedere</b>. Nello script Google del backup va in <b>Impostazioni progetto → Proprietà script</b> come <code>CHIAVE_BACKUP</code>.</p>
+      <div class="riga-flex" style="gap:8px"><input id="sic-k-val" readonly value="${esc(r.chiave)}" style="flex:1;font-family:monospace" onclick="this.select()"><button class="btn prim" onclick="navigator.clipboard.writeText($('#sic-k-val').value).then(()=>toast('Chiave copiata','ok'))">Copia</button></div>`,
+      `<button class="btn prim" onclick="chiudiModale()">Fatto, l'ho copiata</button>`);
+    caricaSicurezza();
+  } catch (e) { toast(e.message, 'err'); }
+}
+async function sicEliminaChiave(id, nome) {
+  if (!confirm(`Eliminare la chiave "${nome}"? Chi la usa (es. il backup notturno) verrà rifiutato.`)) return;
+  try { await api('/api/sicurezza/chiavi/' + id, { method: 'DELETE' }); toast('Chiave eliminata', 'ok'); caricaSicurezza(); } catch (e) { toast(e.message, 'err'); }
+}
+async function sicSalvaNtfy() {
+  try { await api('/api/sicurezza/ntfy', { method: 'PUT', body: { topic: $('#sic-ntfy').value.trim() } }); toast('Canale salvato', 'ok'); caricaSicurezza(); } catch (e) { toast(e.message, 'err'); }
+}
+async function sicProvaNtfy() { try { await api('/api/sicurezza/ntfy/prova', { method: 'POST' }); toast('Notifica mandata: controlla il telefono', 'ok'); } catch (e) { toast(e.message, 'err'); } }
 
 /* =====================================================================
    PROFILI (admin)
