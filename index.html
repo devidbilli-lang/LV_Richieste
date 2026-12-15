@@ -788,6 +788,33 @@ table.tab-tutti tr.tt-princ td.rep-taglio{color:#0b4fa8}table.tab-tutti tr.tt-pr
 .tab-ce tr.ce-drop-su td{box-shadow:inset 0 3px 0 #2f80ed}
 .tab-ce tr.ce-drop-giu td{box-shadow:inset 0 -3px 0 #2f80ed}
 body.tab-fissa #vista .tabwrap:not(.no-adatta){max-height:var(--h-tab,70vh)} /* tabella principale a tutto schermo: intestazioni ferme */
+
+/* Database «come Excel» (come in NEXUS) */
+#an-tab table.gd th.gd-n,#an-tab table.gd td.gd-n{position:sticky;left:0;width:1%;min-width:34px;padding:0 5px;background:#efefef;color:#888;font-size:11px;font-style:normal;cursor:pointer;user-select:none;border-right:1px solid #d6d6d6;z-index:2}
+#an-tab table.gd th.gd-n{z-index:4;background:#d4d4d4;color:#555}
+#an-tab table.gd td.gd-n:hover{background:#e2e2e2;color:#333}
+#an-tab table.gd td.gd-n-err{background:#e00000!important;color:#fff!important;font-weight:800;font-size:13px}
+#an-tab table.gd td.gd-mod{background:#fff3a6!important}
+#an-tab table.gd tr.gd-nuova td:not(.gd-n):not(.gd-az){background:#fffbd9}
+#an-tab table.gd tr.gd-err td:not(.gd-n):not(.gd-az){background:#fff3a6}
+#an-tab table.gd td.gd-manca{box-shadow:inset 0 0 0 1px #e00000}
+#an-tab table.gd tr.gd-elim td:not(.gd-n):not(.gd-az){background:#ffe3e3!important;color:#b00000;text-decoration:line-through}
+#an-tab table.gd tr.gd-piu{background:#fafafa}
+#an-tab table.gd tr.gd-piu td:not(.gd-n){background:transparent;height:22px} /* senza sfondo nelle celle: la scritta «Aggiungi riga» passa sopra le colonne vicine */
+#an-tab table.gd tr.gd-piu .gd-agg{display:block;width:0;overflow:visible;white-space:nowrap;color:#9a9a9a;font-style:italic;text-align:left}
+#an-tab table.gd td.gd-az{white-space:nowrap;width:1%;padding:0 4px}
+#an-tab table.gd td.gd-in{padding:0!important}
+#an-tab table.gd input.gd-ed{width:100%;min-width:80px;box-sizing:border-box;border:0;border-radius:0;outline:2px solid #1a73e8;outline-offset:-2px;padding:1px 6px;background:#fff;font:inherit;text-align:inherit}
+#an-tab .gd-ast{color:#e00000;font-weight:700;margin-left:2px;font-style:normal}
+.gd-barra{gap:8px;align-items:center}
+.gd-errori{color:#b00000;font-weight:600;font-size:13px;max-width:520px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:help}
+/* Database: righe basse in tutte le schede */
+#an-corpo table th{padding-top:3px;padding-bottom:3px}
+#an-corpo table td{padding-top:1px;padding-bottom:1px;line-height:1.3}
+#an-corpo table.foglio td{height:auto}
+#an-corpo .tab-ce input:not([type=checkbox]),#an-corpo .tab-ce select{padding:2px 5px}
+#an-corpo td .icona{padding:0 5px;line-height:1.25}
+#an-corpo td .btn.picc{padding:1px 6px}
 </style>
 </head>
 <body>
@@ -1209,6 +1236,7 @@ function mostraApp() {
 }
 function vai(v) {
   if (!voci().some(x => x[0] === v)) v = voci()[0][0];
+  if (S.vista === 'anagrafiche' && v !== 'anagrafiche' && !gdLasciare('Uscendo dal Database')) return;
   memDb(); // uscendo dal Database si ricorda dov'era
   if ($('#pannello')) chiudiForm();
   S.form = null;
@@ -1764,7 +1792,7 @@ function adattaCasella(el) { // solo dove il browser non sa allargare da solo le
 const GRIGLIE = [
   { righeSel: '#r-tab tr.riga-nuova:not(.riga-mod)', chiave: 'n', aggiungi: () => { aggiungiNuova(); } },
   { righeSel: '.tab-ce tbody tr[data-uid]', chiave: 'uid', aggiungi: () => { aggiungiCe({}, 'componente'); } },
-  { righeSel: '#an-tab tbody tr[data-id]', chiave: 'id', tabella: true, aggiungi: () => { } },
+  { righeSel: '#an-tab tbody tr[data-id]', chiave: 'id', tabella: true, aggiungi: () => { gdNuovaRiga(); gdDisegna(); } },
 ];
 const NON_COPIABILI = { articoli: ['codice'], distinta: ['codice_pf'], componenti: ['chiave', 'codice_pf', 'componente', 'padre'] }; // identificano la riga
 let XPEND = []; // tabelle del Database: modifiche da salvare insieme
@@ -1810,7 +1838,7 @@ function xMostra() {
 }
 new MutationObserver(() => { if (XS && !xTrascina && !xRiempi) { clearTimeout(xMostra.t); xMostra.t = setTimeout(xMostra, 60); } }).observe(document.body, { childList: true, subtree: true });
 function xLeggi(td) {
-  if (td.dataset.k && td.closest('#an-tab')) { const x = (S.cache.ana || []).find(r => String(r.id) === td.parentElement.dataset.id); const v = x ? x[td.dataset.k] : ''; return v === null || v === undefined ? '' : typeof v === 'number' ? String(v).replace('.', ',') : String(v); }
+  if (td.dataset.k && td.closest('#an-tab')) return gdLeggi(td); // valore con le modifiche non ancora salvate
   const el = xCampo(td); return el ? el.value : '';
 }
 // numeri incollati: «1.234,5» (Excel e tabelle dell'app), «1,234.5» (Excel in inglese), «0,0127», «0.0127» → sempre lo stesso numero
@@ -1825,10 +1853,7 @@ function xNumero(v) {
 function xScrivi(g, chiave, col, v) { // scrive come se l'avesse scritto l'utente (così valgono tutti i controlli della riga)
   const tr = $$(g.righeSel).find(t => t.dataset[g.chiave] === chiave); if (!tr) return false;
   const td = tr.cells[col]; if (!xOk(td)) return false;
-  if (g.tabella) { // si salva tutto insieme alla fine
-    let val = String(v ?? '').trim(); if (val && td.classList.contains('n')) { const n = xNumero(val); if (n !== null) val = String(n); }
-    XPEND.push({ id: Number(chiave), campo: td.dataset.k, valore: val }); return true;
-  }
+  if (g.tabella) return gdScrivi(chiave, td, v); // Database: la cella diventa gialla e si salva con «Salva modifiche»
   const el = xCampo(td); v = String(v ?? '').trim();
   if (el.tagName === 'SELECT') {
     const o = [...el.options].find(o => o.value === v) || [...el.options].find(o => o.textContent.trim().toLowerCase() === v.toLowerCase());
@@ -1906,7 +1931,7 @@ document.addEventListener('mouseup', e => {
     if (xScrivi(F.g, chiavi[r], c, v) || (v !== sorg[c][0] && xScrivi(F.g, chiavi[r], c, xSerie(sorg[c], off, true)))) n++;
   }
   XS = { g: F.g, r0: Math.min(F.r0, F.a), r1: Math.max(F.r1, F.a), c0: F.c0, c1: F.c1 }; xMostra();
-  if (F.g.tabella) { if (n) xSalvaPend().then(k => k && toast(`Salvate ${k} ${k === 1 ? 'cella' : 'celle'}`, 'ok')); return; }
+  if (F.g.tabella) { gdDopo(n, 'Compilate'); return; }
   if (n) toast(`Compilate ${n} ${n === 1 ? 'cella' : 'celle'}` + (F.g.chiave === 'uid' ? ': ricorda di salvare' : ''), 'ok');
 });
 document.addEventListener('focusin', e => { // con Tab o con un clic la cella scelta segue la casella attiva
@@ -1938,7 +1963,7 @@ document.addEventListener('keydown', e => {
     e.preventDefault();
     const righe = xRighe(XS.g), chiavi = righe.map(tr => tr.dataset[XS.g.chiave]);
     for (const { r, td } of xCelle()) if (xOk(td)) xScrivi(XS.g, chiavi[r], td.cellIndex, ''); // tutte le zone scelte
-    if (XS.g.tabella) { if (confirm('Svuotare le celle scelte? Il Database si aggiorna subito.')) xSalvaPend().then(k => k && toast(`Svuotate ${k} celle`, 'ok')); else XPEND = []; }
+    if (XS.g.tabella) gdDopo();
     xMostra();
   }
 });
@@ -1956,7 +1981,8 @@ document.addEventListener('paste', e => {
     const chiavi = righe.map(tr => tr.dataset[g.chiave]);
     for (const { r, td } of xCelle()) if (xOk(td) && xScrivi(g, chiavi[r], td.cellIndex, m[0][0])) n++; // anche sulle zone scelte con Ctrl
   } else { // tabella copiata (anche da Excel): dalla prima cella scelta in giù e a destra, sulle colonne che si scrivono a mano
-    if (!g.tabella) while (righe.length < I.r0 + m.length) { const prima = righe.length; g.aggiungi(); righe = xRighe(g); if (righe.length === prima) break; }
+    if (g.tabella) { gdAssicura(I.r0 + m.length); righe = xRighe(g); } // incollando oltre l'ultima riga si aggiungono righe nuove
+    else while (righe.length < I.r0 + m.length) { const prima = righe.length; g.aggiungi(); righe = xRighe(g); if (righe.length === prima) break; }
     const chiavi = righe.map(tr => tr.dataset[g.chiave]);
     m.forEach((riga, i) => {
       const r = I.r0 + i; if (r >= righe.length) return;
@@ -1966,7 +1992,7 @@ document.addEventListener('paste', e => {
     XS = { g, r0: I.r0, r1: Math.min(I.r0 + m.length - 1, xRighe(g).length - 1), c0: I.c0, c1: I.c0 };
   }
   xMostra();
-  if (g.tabella) { if (n) xSalvaPend().then(k => k && toast(`Incollate e salvate ${k} celle`, 'ok')); return; }
+  if (g.tabella) { gdDopo(n, 'Incollate'); return; }
   toast(n ? `Incollat${n === 1 ? 'a 1 cella' : 'e ' + n + ' celle'}` + (g.chiave === 'uid' ? ': ricorda di salvare' : '') : 'Niente da incollare: i valori non corrispondono alle voci delle caselle', n ? 'ok' : 'err');
 }, true);
 /* --- Inserimento: spunte a sinistra per scegliere più righe (Maiusc+clic = intervallo) ed eliminarle insieme --- */
@@ -4018,6 +4044,7 @@ document.addEventListener('input', () => { if (S.vista === 'anagrafiche') salvaD
 window.addEventListener('pagehide', () => { memDb(); salvaDbOra(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) return; memDb(); salvaDbOra(); const m = (S.dbMem || {})[S.filtri && S.filtri.anaTab || 'componenti']; if (m) delete m.top; });
 function cambiaTabDb(k) {
+  if (k !== S.filtri.anaTab && !gdLasciare('Cambiando scheda')) return;
   if (S.filtri.anaTab === 'componenti' && S.ce && S.ce.modificato && k !== 'componenti' && !confirm(`Le modifiche a ${S.ce.pf} non sono salvate. Uscire comunque?`)) return;
   memDb(); const m = (S.dbMem || {})[k] || {}; // ogni scheda riparte con la sua ricerca, il suo ordine e dove era rimasta
   S.filtri.anaTab = k; S.filtri.anaQ = m.q || ''; S.filtri.anaOrd = m.ord || ''; S.filtri.anaDir = m.dir || ''; vistaAnagrafiche(); inviaPresenza();
@@ -4303,7 +4330,7 @@ function vistaAnagrafiche() {
       
       <button class="btn" onclick="caricaAna(Math.max(0, Math.floor(((S.filtri.anaTot || 1) - 1) / 200) * 200), { fine: true })" title="Vai all'ultima riga della tabella">⇣ Ultima riga</button>
       <span class="sub" id="an-info"></span>
-      <span class="sub nascosto" id="an-selinfo"></span><button class="btn peric nascosto" id="an-elimina" onclick="eliminaSelAna()"></button>`;
+      <span id="gd-barra" class="riga-flex gd-barra nascosto"></span>`;
   if ($('#an-tipo')) { // Tipologia: si scrive (o si sceglie); cerca le tipologie che iniziano così, quella esatta se è una tipologia intera
     let tt; const vai = () => { clearTimeout(tt); const v = $('#an-tipo').value.trim(); if (v === (S.filtri.dibaTipo || '')) return; S.filtri.dibaTipo = v; caricaAna(); };
     $('#an-tipo').addEventListener('input', e => { // scelta dall'elenco (inputType assente) = quella tipologia; scritta = ricerca libera
@@ -4313,7 +4340,7 @@ function vistaAnagrafiche() {
   }
   $('#an-corpo').innerHTML = `<div id="an-imp"></div><div id="an-tab"></div>`;
   S.selAna = new Set();
-  fabDb(`Aggiungi a ${TAB[t].t}`, () => editAna(null));
+  fabDb(`Aggiungi una riga a ${TAB[t].t}`, () => gdVaiPiu()); // porta sulla riga ＋ in fondo alla tabella
   if (t === 'items_bc') pannelloPbi();
   $('#an-q').addEventListener('keydown', e => { if (e.key === 'Enter') caricaAna(); });
   if ($('#an-pf')) { // scelto l'articolo, la tabella mostra solo la sua distinta
@@ -5025,8 +5052,274 @@ async function salvaCe() { // (la tabella "Tutti i componenti" si ricarica quand
 
 const tipoDiba = v => { v = String(v || '').trim(); if (!v) return ''; // scelta dall'elenco → quella; scritta a mano → ricerca libera («mat 2», «infu», «fod»)
   return TIPOLOGIE_BASE.some(x => x.toUpperCase() === v.toUpperCase()) && S.filtri.dibaTipoScelta === v ? '=' + v : v; };
+/* --- Database «come Excel» (come in NEXUS) --------------------------------------------------------------------------
+   · clic su una cella e scrivi (oppure doppio clic o F2): Invio scende, Tab va a destra, Esc annulla; le frecce si spostano
+   · clic e trascina o Maiusc+clic per scegliere più celle; il clic sul numero a sinistra sceglie la riga intera
+   · Ctrl+C / Ctrl+V anche da e verso Excel (un valore solo copiato su più celle le riempie tutte); il quadratino blu riempie in giù
+   · righe nuove: si scrive o si incolla sull'ultima riga, quella con ＋ · 🗑 segna la riga da eliminare
+   · Canc svuota le celle, Ctrl+Z annulla l'ultima modifica, Ctrl+S salva
+   · le celle cambiate restano gialle finché non si preme «Salva modifiche»; le righe con un errore restano gialle con un «!»
+     rosso al posto del numero (il motivo è nella barra in alto e passando sul «!»); le altre si salvano comunque --- */
+const GD = { t: null, mod: {}, nuove: [], elim: new Set(), err: {}, storia: [], seq: 0, edit: null, op: false, piuOp: null };
+const gdDaItems = (x, c) => typeof daItems === 'function' ? daItems(x, c) : false;
+const gdObbl = t => ({ operatori: ['nome'], concerie: ['nome'], materiali: ['nome'], preparazioni: ['nome'], motivazioni: ['motivazione'], articoli: ['codice'], tdp: ['codice'], items_bc: ['codice'], distinta: ['codice_pf'] })[t] || [];
+const gdNomeCol = k => ((TAB[GD.t] || { c: [] }).c.find(c => c[0] === k) || [, k])[1];
+const gdTesto = m => String(m || '').replace(/\{(\w+)\}/g, (_, k) => gdNomeCol(k));
+function gdPendenti() { return Object.keys(GD.mod).length + GD.nuove.filter(n => Object.keys(n.c).length).length + GD.elim.size; }
+function gdAzzera(t) { Object.assign(GD, { t: t || GD.t, mod: {}, nuove: [], elim: new Set(), err: {}, storia: [], edit: null, op: false, piuOp: null }); }
+function gdLasciare(cosa) { // true = si può andare avanti (niente da salvare, oppure l'utente accetta di perdere le modifiche)
+  const n = gdPendenti(); if (!n) return true;
+  if (!confirm(`Ci sono ${n} ${n === 1 ? 'riga modificata' : 'righe modificate'} in ${(TAB[GD.t] || {}).t || 'Database'} non ancora salvate.\n\n${cosa || 'Se continui'} le modifiche vanno perse. Continuare?`)) return false;
+  gdAzzera(); return true;
+}
+window.addEventListener('beforeunload', e => { if (S.vista === 'anagrafiche' && gdPendenti()) { e.preventDefault(); e.returnValue = ''; } });
+const gdEditabile = (t, c, x, nuova) => c[2] !== 'ro' && !(!nuova && x && gdDaItems(x, c)) && (nuova || !(NON_COPIABILI[t] || []).includes(c[0]));
+function gdOrig(key) { return (S.cache.ana || []).find(x => String(x.id) === String(key)); }
+function gdValore(key, k) {
+  if (key === '+') return '';
+  if (String(key).startsWith('n')) { const n = GD.nuove.find(x => x.nid === key); return n ? n.c[k] : ''; }
+  const m = GD.mod[key]; if (m && k in m) return m[k];
+  const o = gdOrig(key); return o ? o[k] : '';
+}
+function gdLeggi(td) { const v = gdValore(td.parentElement.dataset.id, td.dataset.k); return v === null || v === undefined ? '' : typeof v === 'number' ? String(v).replace('.', ',') : String(v); }
+function gdFmt(c, v) {
+  if (v === null || v === undefined || v === '') return '';
+  if (c[2] === 'n' && typeof v === 'number') return c[0] === 'cns_area' ? fmtCns(v) : fmtN(v);
+  return esc(v);
+}
+function gdFoto() { // una «foto» per ogni operazione (un incolla di 400 righe = una sola), per Ctrl+Z
+  if (GD.op) return;
+  GD.op = true; queueMicrotask(() => { GD.op = false; GD.piuOp = null; });
+  GD.storia.push(JSON.stringify({ mod: GD.mod, nuove: GD.nuove, elim: [...GD.elim], seq: GD.seq }));
+  if (GD.storia.length > 60) GD.storia.shift();
+}
+function gdAnnulla() {
+  const f = GD.storia.pop(); if (!f) return toast('Niente da annullare', 'err');
+  const o = JSON.parse(f); GD.mod = o.mod; GD.nuove = o.nuove; GD.elim = new Set(o.elim); GD.seq = o.seq; gdDisegna(); xMostra();
+}
+function gdNuovaRiga(campi) {
+  const n = { nid: 'n' + (++GD.seq), c: {} };
+  if (GD.t === 'distinta' && S.filtri.dibaPf) { const pf = codiceDaArt(S.filtri.dibaPf); if (pf) n.c.codice_pf = pf; } // distinta di un articolo: la riga nuova è già sua
+  Object.assign(n.c, campi || {});
+  GD.nuove.push(n); return n.nid;
+}
+let gdTm = 0;
+function gdPianifica() { if (gdTm) return; gdTm = 1; queueMicrotask(() => { gdTm = 0; gdDisegna(); }); }
+function gdScrivi(key, td, v) { // scrive una cella (dalla tastiera, da un incolla, dal quadratino o da Canc): resta gialla fino al salvataggio
+  if (!xOk(td)) return false;
+  const k = td.dataset.k, c = (TAB[GD.t] || { c: [] }).c.find(x => x[0] === k); if (!c) return false;
+  let val = String(v ?? '').trim();
+  if (c[2] === 'n' && val !== '') { const n = xNumero(val); if (n !== null) val = n; }
+  gdFoto();
+  if (key === '+') { // scritto sulla riga ＋: diventa una riga nuova (le celle dello stesso incolla vanno sulla stessa riga)
+    if (val === '') return false;
+    key = GD.piuOp || (GD.piuOp = gdNuovaRiga());
+  }
+  if (String(key).startsWith('n')) {
+    const n = GD.nuove.find(x => x.nid === key); if (!n) return false;
+    if (val === '') delete n.c[k]; else n.c[k] = val;
+  } else {
+    const o = gdOrig(key); if (!o) return false;
+    const m = GD.mod[key] || (GD.mod[key] = {}), prima = o[k] === null || o[k] === undefined ? '' : o[k];
+    if (String(prima) === String(val)) delete m[k]; else m[k] = val;
+    if (!Object.keys(m).length) delete GD.mod[key];
+  }
+  delete GD.err[key];
+  gdPianifica();
+  return true;
+}
+function gdAssicura(n) { // per incollare più righe: in fondo si aggiungono le righe nuove che servono
+  const g = GRIGLIE.find(x => x.tabella), dati = xRighe(g).filter(tr => tr.dataset.id !== '+').length;
+  if (n <= dati) return;
+  gdFoto();
+  for (let i = dati; i < n; i++) gdNuovaRiga();
+  gdDisegna();
+}
+function gdDopo(n, verbo) { gdDisegna(); xMostra(); if (n && verbo) toast(`${verbo} ${n} ${n === 1 ? 'cella' : 'celle'}: premi «Salva modifiche» per salvarle`, 'ok'); }
+function gdRigaHtml(key, v, orig, i, numero) {
+  const t = GD.t, cfg = TAB[t], piu = key === '+', nuova = !orig && !piu, err = GD.err[key], elim = !!orig && GD.elim.has(orig.id);
+  const obbl = gdObbl(t), mod = orig ? GD.mod[key] || {} : null;
+  let primaEd = -1;
+  const celle = cfg.c.map((c, ci) => {
+    const ed = !elim && gdEditabile(t, c, orig, !orig);
+    if (ed && primaEd < 0) primaEd = ci;
+    const val = v[c[0]], cambiata = orig ? c[0] in mod : nuova && val !== undefined && val !== '';
+    const manca = (nuova || err) && obbl.includes(c[0]) && (val === undefined || val === null || val === '');
+    const ro = c[2] === 'ro' || (!!orig && gdDaItems(orig, c));
+    const testo = piu && ci === primaEd ? '<span class="gd-agg">＋ Aggiungi riga: scrivi o incolla (anche da Excel)</span>' : gdFmt(c, val);
+    return `<td data-k="${c[0]}"${ed ? ' data-ed="1"' : ''} class="${c[2] === 'n' ? 'n' : ''}${ro ? ' c-ro' : ''}${cambiata ? ' gd-mod' : ''}${manca ? ' gd-manca' : ''}"${ro && gdDaItems(orig || {}, c) ? ' title="Da Items BC"' : ''}>${testo}</td>`;
+  }).join('');
+  const cls = [piu ? 'riga-nuova gd-piu' : '', nuova ? 'riga-nuova gd-nuova' : '', elim ? 'gd-elim' : '', err ? 'gd-err' : ''].filter(Boolean).join(' ');
+  const num = `<td class="gd-n${err ? ' gd-n-err' : ''}" title="${err ? esc(gdTesto(err)) : piu ? '' : 'Clic: sceglie la riga intera (Maiusc+clic: più righe)'}">${err ? '!' : numero}</td>`;
+  const az = piu ? '<td class="gd-az"></td>' : `<td class="gd-az">${orig ? `<button type="button" class="icona" data-gd-mat="${i}" title="Scheda completa">✎</button>` : ''}<button type="button" class="icona" data-gd-del="${key}" title="${elim ? 'Non eliminare più questa riga' : nuova ? 'Togli questa riga nuova' : 'Segna la riga da eliminare (si elimina con «Salva modifiche»)'}">${elim ? '↺' : '🗑'}</button></td>`;
+  return `<tr data-id="${key}" class="${cls}">${num}${celle}${az}</tr>`;
+}
+function gdDisegna() {
+  const tab = $('#an-tab table.gd'); if (!tab || !TAB[GD.t]) return;
+  if (GD.edit) return; // mentre si scrive in una cella non si ridisegna (si ridisegna alla fine)
+  const off = S.filtri.anaOff || 0, h = [];
+  (S.cache.ana || []).forEach((x, i) => h.push(gdRigaHtml(String(x.id), { ...x, ...(GD.mod[x.id] || {}) }, x, i, off + i + 1)));
+  GD.nuove.forEach(n => h.push(gdRigaHtml(n.nid, n.c, null, -1, 'nuova')));
+  h.push(gdRigaHtml('+', {}, null, -1, '＋'));
+  tab.tBodies[0].innerHTML = h.join('');
+  if (tab._cf) cfApplica(tab);
+  gdBarra();
+}
+function gdBarra() {
+  const b = $('#gd-barra'); if (!b) return;
+  const nMod = Object.keys(GD.mod).length, nNuove = GD.nuove.filter(n => Object.keys(n.c).length).length, nElim = GD.elim.size, tot = nMod + nNuove + nElim;
+  const errs = Object.entries(GD.err), sel = gdRigheScelte().length;
+  const parti = [nMod ? `${fmtN(nMod)} ${nMod === 1 ? 'modificata' : 'modificate'}` : '', nNuove ? `${fmtN(nNuove)} ${nNuove === 1 ? 'nuova' : 'nuove'}` : '', nElim ? `${fmtN(nElim)} da eliminare` : ''].filter(Boolean);
+  b.classList.toggle('nascosto', !tot && !errs.length && !sel);
+  b.innerHTML = `${tot ? `<button class="btn prim" onclick="gdSalva()" title="Ctrl+S">Salva modifiche (${parti.join(' · ')})</button><button class="btn" onclick="gdScarta()">Annulla modifiche</button>` : ''}
+    ${sel ? `<button class="btn peric" onclick="gdEliminaScelte()">🗑 Elimina ${sel === 1 ? 'la riga scelta' : 'le ' + sel + ' righe scelte'}</button>` : ''}
+    ${errs.length ? `<span class="gd-errori" title="${esc(errs.map(([k, m]) => gdTesto(m)).join('\n'))}">! ${errs.length === 1 ? '1 riga non salvata' : errs.length + ' righe non salvate'}: ${esc(gdTesto(errs[0][1]))}${errs.length > 1 ? ' …' : ''}</span>` : ''}`;
+}
+function gdRigheScelte() { // righe toccate dalla selezione (con il clic sui numeri o trascinando)
+  if (!XS || !XS.g || !XS.g.tabella) return [];
+  const righe = xRighe(XS.g), out = new Set();
+  for (const A of xAree()) for (let r = A.r0; r <= Math.min(A.r1, righe.length - 1); r++) { const k = righe[r].dataset.id; if (k !== '+') out.add(k); }
+  return [...out];
+}
+function gdEliminaScelte() {
+  const k = gdRigheScelte(); if (!k.length) return;
+  gdFoto();
+  for (const key of k) { if (String(key).startsWith('n')) GD.nuove = GD.nuove.filter(n => n.nid !== key); else GD.elim.add(Number(key)); }
+  xPulisci(); gdDisegna();
+}
+function gdScarta() { if (!confirm('Annullare tutte le modifiche non salvate?')) return; gdAzzera(); gdDisegna(); xPulisci(); }
+function gdVaiPiu() { // il + Aggiungi porta sulla riga ＋
+  const tr = $('#an-tab tr[data-id="+"]'); if (!tr) return;
+  const td = [...tr.cells].find(xOk); if (!td) return;
+  const g = GRIGLIE.find(x => x.tabella), r = xRighe(g).indexOf(tr);
+  XS = { g, r0: r, r1: r, c0: td.cellIndex, c1: td.cellIndex }; xMostra(); td.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  gdEdita(td, '');
+}
+function gdErroreLocale(t, val) { // stesso controllo del Worker, per segnare subito le righe incomplete
+  for (const c of TAB[t].c) if (c[2] === 'n' && typeof val[c[0]] === 'string' && val[c[0]].trim() !== '' && xNumero(val[c[0]]) === null) return `«${val[c[0]]}» non è un numero ({${c[0]}})`;
+  const manca = gdObbl(t).filter(k => val[k] === undefined || val[k] === null || String(val[k]).trim() === '');
+  return manca.length ? 'Manca ' + manca.map(k => `{${k}}`).join(', ') : null;
+}
+async function gdSalva() {
+  if (GD.edit) GD.edit.fine(true);
+  const t = GD.t, cfg = TAB[t]; if (!cfg) return;
+  const err = {}, modifiche = [], nuove = [];
+  for (const [id, campi] of Object.entries(GD.mod)) { if (GD.elim.has(Number(id))) continue; const e = gdErroreLocale(t, { ...(gdOrig(id) || {}), ...campi }); if (e) err[id] = e; else modifiche.push({ id: Number(id), campi }); }
+  for (const n of GD.nuove) { if (!Object.keys(n.c).length) continue; const e = gdErroreLocale(t, n.c); if (e) err[n.nid] = e; else nuove.push({ nid: n.nid, campi: n.c }); }
+  const elimina = [...GD.elim];
+  if (!modifiche.length && !nuove.length && !elimina.length) { GD.err = err; gdDisegna(); if (Object.keys(err).length) toast('Correggi le righe segnate con «!»', 'err'); return; }
+  if (elimina.length && !confirm(`Eliminare ${fmtN(elimina.length)} ${elimina.length === 1 ? 'riga' : 'righe'} da ${cfg.t}?${t === 'articoli' ? '\nVerranno eliminati anche i loro componenti.' : ''} L'operazione non si può annullare.`)) return;
+  const b = $('#gd-barra'); if (b) b.innerHTML = '<span class="sub">Salvo…</span>';
+  let r;
+  try { r = await api('/api/admin/tabella/' + t + '/salva', { method: 'POST', body: { modifiche, nuove, elimina } }); }
+  catch (e) { toast(e.message, 'err'); gdBarra(); return; }
+  Object.assign(err, r.errori || {});
+  for (const m of modifiche) if (!err[m.id]) delete GD.mod[m.id];
+  GD.nuove = GD.nuove.filter(n => err[n.nid]); // restano solo le righe nuove da correggere
+  GD.elim.clear(); GD.err = err; GD.storia = [];
+  const ne = Object.keys(err).length, fatte = [r.aggiornate ? `${fmtN(r.aggiornate)} ${r.aggiornate === 1 ? 'modificata' : 'modificate'}` : '', r.inserite ? `${fmtN(r.inserite)} ${r.inserite === 1 ? 'nuova' : 'nuove'}` : '',
+    r.eliminate ? `${fmtN(r.eliminate)} ${r.eliminate === 1 ? 'eliminata' : 'eliminate'}` : '', r.componenti ? `${fmtN(r.componenti)} componenti eliminati` : ''].filter(Boolean);
+  toast((fatte.length ? 'Salvato: ' + fatte.join(' · ') : 'Niente salvato') + (ne ? ` · ${ne} ${ne === 1 ? 'riga ha' : 'righe hanno'} un errore (segnate con «!»)` : ''), ne ? 'err' : 'ok');
+  const tot = (S.filtri.anaTot || 0) - (r.eliminate || 0) + (r.inserite || 0), off = S.filtri.anaOff || 0;
+  if (r.inserite && !ne && !S.filtri.anaOrd && off + 200 < tot) await caricaAna(Math.floor((tot - 1) / 200) * 200, { tieniGd: true, fine: true }); // le righe nuove sono in fondo alla tabella
+  else await caricaAna(off, { mantieni: true, tieniGd: true });
+  caricaAnagrafiche();
+}
+// cella in modifica: una casella dentro la cella, come in Excel
+function gdEdita(td, iniziale) {
+  if (!td || !xOk(td) || td.querySelector('.gd-ed') || !td.closest('#an-tab')) return;
+  if (GD.edit) GD.edit.fine(true);
+  const key = td.parentElement.dataset.id, prima = gdLeggi(td);
+  const inp = document.createElement('input');
+  inp.className = 'gd-ed'; inp.autocomplete = 'off'; inp.value = iniziale !== undefined && iniziale !== null ? iniziale : prima;
+  td.textContent = ''; td.appendChild(inp); td.classList.add('gd-in');
+  let finito = false;
+  const fine = (salva, dr, dc) => {
+    if (finito) return; finito = true; GD.edit = null;
+    const v = inp.value;
+    if (salva && v !== prima) gdScrivi(key, td, v);
+    gdDisegna();
+    if (dr || dc) gdMuovi(dr || 0, dc || 0, false); else xMostra();
+  };
+  GD.edit = { td, inp, fine };
+  inp.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); fine(true, e.shiftKey ? -1 : 1, 0); }
+    else if (e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); fine(true, 0, e.shiftKey ? -1 : 1); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fine(false); }
+    else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && iniziale !== undefined) { e.preventDefault(); e.stopPropagation(); fine(true, e.key === 'ArrowUp' ? -1 : 1, 0); } // scrivendo da zero le frecce confermano e si spostano, come in Excel
+    else e.stopPropagation();
+  });
+  inp.addEventListener('blur', () => fine(true));
+  inp.focus({ preventScroll: true });
+  if (iniziale === undefined || iniziale === null) inp.select(); else inp.setSelectionRange(inp.value.length, inp.value.length);
+}
+function gdMuovi(dr, dc, estendi) {
+  const g = GRIGLIE.find(x => x.tabella); if (!XS || XS.g !== g) return;
+  const righe = xRighe(g); if (!righe.length) return;
+  let r = estendi ? XS.r1 : XS.r0, c = estendi ? XS.c1 : XS.c0;
+  r = Math.max(0, Math.min(righe.length - 1, r + dr));
+  const celle = [...righe[r].cells].filter(xOk).map(td => td.cellIndex); if (!celle.length) return;
+  if (dc) { const i = celle.findIndex(x => x >= c); let j = (i < 0 ? celle.length - 1 : celle[i] === c ? i : dc > 0 ? i - 1 : i) + dc; c = celle[Math.max(0, Math.min(celle.length - 1, j))]; }
+  else if (!celle.includes(c)) c = celle.reduce((a, b) => Math.abs(b - c) < Math.abs(a - c) ? b : a); // colonna che in questa riga non si scrive: la più vicina
+  if (estendi) { XS.r1 = r; XS.c1 = c; XS.extra = []; } else XS = { g, r0: r, r1: r, c0: c, c1: c };
+  xMostra();
+  const td = righe[r].cells[c]; if (td) td.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  gdBarra();
+}
+document.addEventListener('keydown', e => {
+  if (GD.edit || S.vista !== 'anagrafiche' || !$('#an-tab table.gd') || $('#velo')) return;
+  const ae = document.activeElement; if (ae && ae !== document.body && ae.matches('input, textarea, select, [contenteditable]')) return;
+  const ctrl = e.ctrlKey || e.metaKey, k = e.key;
+  if (ctrl && k.toLowerCase() === 'z' && !e.shiftKey) { e.preventDefault(); return gdAnnulla(); } // anche senza celle scelte (dopo un 🗑)
+  if (ctrl && k.toLowerCase() === 's') { e.preventDefault(); return gdSalva(); }
+  if (!XS || !XS.g || !XS.g.tabella || !document.contains(xRighe(XS.g)[0] || null)) return;
+  if (ctrl || e.altKey) return;
+  const fr = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[k];
+  if (fr) { e.preventDefault(); return gdMuovi(fr[0], fr[1], e.shiftKey); }
+  if (k === 'Tab') { e.preventDefault(); return gdMuovi(0, e.shiftKey ? -1 : 1, false); }
+  if (k === 'Enter') { e.preventDefault(); return gdMuovi(e.shiftKey ? -1 : 1, 0, false); }
+  const I = xInt(), una = I.r0 === I.r1 && I.c0 === I.c1 && !(XS.extra && XS.extra.length);
+  const td = una ? (xRighe(XS.g)[I.r0] || { cells: [] }).cells[I.c0] : null;
+  if (k === 'F2' && td) { e.preventDefault(); return gdEdita(td); }
+  if ((k === 'Delete' || k === 'Backspace') && una && td) { e.preventDefault(); if (gdScrivi(td.parentElement.dataset.id, td, '')) gdDopo(); return; } // più celle: le svuota il gestore delle griglie
+  if (k.length === 1 && td) { e.preventDefault(); gdEdita(td, k); } // si comincia a scrivere: la cella si apre con quel carattere
+});
+document.addEventListener('dblclick', e => { const td = e.target.closest && e.target.closest('#an-tab td[data-ed]'); if (td) gdEdita(td); });
+document.addEventListener('mousedown', e => { // clic sul numero della riga (o su # per tutte): sceglie la riga intera
+  if (e.button !== 0) return;
+  const n = e.target.closest && e.target.closest('#an-tab td.gd-n, #an-tab th.gd-n'); if (!n) return;
+  const g = GRIGLIE.find(x => x.tabella), righe = xRighe(g); if (!righe.length) return;
+  e.preventDefault();
+  if (GD.edit) GD.edit.fine(true);
+  const tutte = n.tagName === 'TH', r = tutte ? 0 : righe.indexOf(n.parentElement); if (r < 0) return;
+  const ultima = tutte ? righe.length - 1 : r;
+  const cols = [...righe[r].cells].filter(xOk).map(td => td.cellIndex), tutteCols = [...(righe[0].cells)].map(td => td.cellIndex).filter(i => i > 0 && i < righe[0].cells.length - 1);
+  const c0 = Math.min(...(cols.length ? cols : tutteCols)), c1 = Math.max(...(cols.length ? cols : tutteCols));
+  if (e.shiftKey && XS && XS.g === g && !tutte) { XS.r1 = r; XS.c0 = Math.min(XS.c0, c0); XS.c1 = Math.max(XS.c1, c1); }
+  else XS = { g, r0: tutte ? 0 : r, r1: ultima, c0, c1 };
+  xMostra(); gdBarra();
+}, true);
+document.addEventListener('mouseup', () => { if (S.vista === 'anagrafiche' && $('#gd-barra')) setTimeout(gdBarra, 0); });
+document.addEventListener('click', e => { // ✎ e 🗑 nella tabella
+  const m = e.target.closest && e.target.closest('#an-tab [data-gd-mat]'); if (m) { if (GD.edit) GD.edit.fine(true); return editAna(Number(m.dataset.gdMat)); }
+  const d = e.target.closest && e.target.closest('#an-tab [data-gd-del]'); if (!d) return;
+  if (GD.edit) GD.edit.fine(true);
+  const key = d.dataset.gdDel; gdFoto();
+  if (key.startsWith('n')) GD.nuove = GD.nuove.filter(n => n.nid !== key);
+  else { const id = Number(key); GD.elim.has(id) ? GD.elim.delete(id) : GD.elim.add(id); }
+  gdDisegna(); xMostra();
+});
+function gdMonta(t, r) { // tabella del Database: intestazione, righe e riga ＋
+  const cfg = TAB[t], obbl = gdObbl(t);
+  if (GD.t !== t) gdAzzera(t);
+  $('#an-tab').innerHTML = `<div class="tabwrap tab-alta"><table class="gd"><thead><tr><th class="gd-n no-cf" title="Clic: sceglie tutte le righe">#</th>${cfg.c.map(c => `<th class="ord ${c[2] === 'n' ? 'n' : ''} ${c[2] === 'ro' ? 'c-ro' : ''}" onclick="ordinaAna('${c[0]}')" title="${c[2] === 'ro' ? 'Calcolata: non si modifica · ' : ''}${obbl.includes(c[0]) ? 'Obbligatoria · ' : ''}Ordina">${c[1]}${obbl.includes(c[0]) ? '<span class="gd-ast">*</span>' : ''}${S.filtri.anaOrd === c[0] ? `<span class="freccia">${S.filtri.anaDir === 'desc' ? '▼' : '▲'}</span>` : '<span class="freccia spenta">▲▼</span>'}</th>`).join('')}<th class="no-cf gd-az"></th></tr></thead><tbody></tbody></table></div>
+    <div class="riga-flex" style="justify-content:center;margin:6px">${r.offset > 0 ? `<button class="btn" onclick="caricaAna(${Math.max(0, r.offset - 200)})">← Precedenti</button>` : ''}
+      ${r.offset + r.righe.length < r.totale ? `<button class="btn" onclick="caricaAna(${r.offset + 200})">Successivi →</button>` : ''}</div>`;
+  gdDisegna();
+}
 async function caricaAna(offset = 0, opz = {}) {
   const t = S.filtri.anaTab || 'componenti';
+  if (!opz.tieniGd && !opz.mantieni && GD.t === t && !gdLasciare('Ricaricando la tabella')) return;
   S.filtri.anaQ = $('#an-q').value.trim();
   const w0 = $('#an-tab .tabwrap'), pos = opz.mantieni && w0 ? { t: w0.scrollTop, l: w0.scrollLeft, y: window.scrollY } : null; // dopo un salvataggio si resta dove si stava lavorando
   try {
@@ -5039,23 +5332,7 @@ async function caricaAna(offset = 0, opz = {}) {
     $('#an-info').textContent = `${fmtN(r.totale)} record${r.totale > 200 ? ` · ${offset + 1}-${offset + r.righe.length}` : ''}`;
     S.filtri.anaTot = r.totale; S.filtri.anaOff = offset;
     const w1 = $('#an-tab .tabwrap'); if (pos && w1) { pos.t = w1.scrollTop; pos.l = w1.scrollLeft; pos.y = window.scrollY; } // dove si è adesso (mentre si aspettavano i dati si può aver scorso)
-    $('#an-tab').innerHTML = `<div class="tabwrap tab-alta"><table><thead><tr><th class="c-sel"><input type="checkbox" id="an-tutti" title="Seleziona tutte le righe della pagina"></th>${cfg.c.map(c => `<th class="ord ${c[2] === 'n' ? 'n' : ''} ${c[2] === 'ro' ? 'c-ro' : ''}" onclick="ordinaAna('${c[0]}')" title="${c[2] === 'ro' ? 'Calcolata: non si modifica · ' : ''}Ordina">${c[1]}${S.filtri.anaOrd === c[0] ? `<span class="freccia">${S.filtri.anaDir === 'desc' ? '▼' : '▲'}</span>` : '<span class="freccia spenta">▲▼</span>'}</th>`).join('')}<th></th></tr></thead>
-      <tbody>${r.righe.map((x, i) => `<tr data-id="${x.id}" class="${S.selAna.has(x.id) ? 'sel' : ''}"><td class="c-sel"><input type="checkbox" data-sel="${x.id}" ${S.selAna.has(x.id) ? 'checked' : ''}></td>${cfg.c.map(c => `<td data-k="${c[0]}"${c[2] !== 'ro' && !(NON_COPIABILI[t] || []).includes(c[0]) ? ' data-ed="1"' : ''} class="${c[2] === 'n' ? 'n' : ''} ${c[2] === 'ro' ? 'c-ro' : ''}">${c[2] === 'n' ? (c[0] === 'cns_area' ? fmtCns(x[c[0]]) : fmtN(x[c[0]])) : esc(x[c[0]] ?? '')}</td>`).join('')}
-        <td><button class="icona" onclick="editAna(${i})">✎</button></td></tr>`).join('')}</tbody></table></div>
-      <div class="riga-flex" style="justify-content:center;margin:10px">${offset > 0 ? `<button class="btn" onclick="caricaAna(${Math.max(0, offset - 200)})">← Precedenti</button>` : ''}
-        ${offset + r.righe.length < r.totale ? `<button class="btn" onclick="caricaAna(${offset + 200})">Successivi →</button>` : ''}</div>`;
-    const tb = $('#an-tab tbody'); let ultimo = null;
-    $('#an-tutti').addEventListener('change', e => { $$('#an-tab [data-sel]').filter(cb => !cb.closest('tr.cf-nascosta')).forEach(cb => { cb.checked = e.target.checked; e.target.checked ? S.selAna.add(Number(cb.dataset.sel)) : S.selAna.delete(Number(cb.dataset.sel)); }); aggiornaSelAna(); }); // solo le righe visibili (filtri)
-    tb.addEventListener('click', e => {
-      const el = e.target.closest('[data-sel]'); if (!el) return;
-      const id = Number(el.dataset.sel), ord = r.righe.map(x => x.id);
-      if (e.shiftKey && ultimo !== null) {
-        const [a, b] = [ord.indexOf(ultimo), ord.indexOf(id)].sort((x, y) => x - y);
-        ord.slice(a, b + 1).forEach(u => { el.checked ? S.selAna.add(u) : S.selAna.delete(u); const cb = $(`#an-tab [data-sel="${u}"]`); if (cb) cb.checked = el.checked; });
-      } else el.checked ? S.selAna.add(id) : S.selAna.delete(id);
-      ultimo = id; aggiornaSelAna();
-    });
-    aggiornaSelAna();
+    gdMonta(t, { righe: r.righe, totale: r.totale, offset });
     const w = $('#an-tab .tabwrap'), tr = opz.evidenzia ? $(`#an-tab tr[data-id="${opz.evidenzia}"]`) : null;
     if (pos && w) { w.scrollTop = pos.t; w.scrollLeft = pos.l; window.scrollTo(0, pos.y); }
     else if (opz.pos) posDb(w, opz.pos); // si torna alla scheda: dov'era rimasta
