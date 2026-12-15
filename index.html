@@ -801,7 +801,9 @@ body.tab-fissa #vista .tabwrap:not(.no-adatta){max-height:var(--h-tab,70vh)} /* 
 #an-tab table.gd tr.gd-elim td:not(.gd-n):not(.gd-az){background:#ffe3e3!important;color:#b00000;text-decoration:line-through}
 #an-tab table.gd tr.gd-piu{background:#fafafa}
 #an-tab table.gd tr.gd-piu td:not(.gd-n){background:transparent;height:22px} /* senza sfondo nelle celle: la scritta «Aggiungi riga» passa sopra le colonne vicine */
-#an-tab table.gd tr.gd-piu .gd-agg{display:block;width:0;overflow:visible;white-space:nowrap;color:#9a9a9a;font-style:italic;text-align:left}
+#an-tab table.gd tr.gd-piu .gd-agg{display:block;width:0;overflow:visible;white-space:nowrap;color:#7a7a7a;font-style:italic;text-align:left;cursor:pointer}
+#an-tab table.gd tr.gd-piu td.gd-n{cursor:pointer;color:#555;font-size:14px;font-weight:700}
+#an-tab table.gd tr.gd-piu:hover td.gd-n,#an-tab table.gd tr.gd-piu td.gd-n:hover{background:#dff0ff;color:#1a73e8}
 #an-tab table.gd td.gd-az{white-space:nowrap;padding:0 4px} /* niente larghezze in %: la tabella resta larga quanto il contenuto */
 #an-tab table.gd td.gd-in{padding:0!important}
 #an-tab table.gd input.gd-ed{width:100%;min-width:80px;box-sizing:border-box;border:0;border-radius:0;outline:2px solid #1a73e8;outline-offset:-2px;padding:1px 6px;background:#fff;font:inherit;text-align:inherit}
@@ -819,6 +821,9 @@ body.tab-fissa #vista .tabwrap:not(.no-adatta){max-height:var(--h-tab,70vh)} /* 
 #an-corpo .tab-ce input:not([type=checkbox]),#an-corpo .tab-ce select{padding:2px 5px}
 #an-corpo td .icona{padding:0 5px;line-height:1.25}
 #an-corpo td .btn.picc{padding:1px 6px}
+.tab-ce tr.ce-piu td{background:#fafafa!important;color:#7a7a7a;font-style:italic;cursor:pointer;text-align:left;height:24px}
+.tab-ce tr.ce-piu td.ce-piu-segno{text-align:center;font-style:normal;font-weight:700;color:#555}
+.tab-ce tr.ce-piu:hover td{background:#dff0ff!important;color:#1a73e8}
 </style>
 </head>
 <body>
@@ -4345,7 +4350,7 @@ function vistaAnagrafiche() {
   }
   $('#an-corpo').innerHTML = `<div id="an-imp"></div><div id="an-tab"></div>`;
   S.selAna = new Set();
-  fabDb(`Aggiungi una riga a ${TAB[t].t}`, () => gdVaiPiu()); // porta sulla riga ＋ in fondo alla tabella
+  // niente pulsante + Aggiungi: si aggiunge dalla riga ＋ in fondo alla tabella
   if (t === 'items_bc') pannelloPbi();
   $('#an-q').addEventListener('keydown', e => { if (e.key === 'Enter') caricaAna(); });
   if ($('#an-pf')) { // scelto l'articolo, la tabella mostra solo la sua distinta
@@ -4736,7 +4741,7 @@ function vistaComponentiDb() {
   dl.innerHTML = [...S.art.entries()].map(([k, v]) => `<option value="${esc(k + ' — ' + (v || ''))}">`).join('');
   $('#ce-pf').addEventListener('keydown', e => { if (e.key === 'Enter') apriArticoloDb(); });
   $('#ce-pf').addEventListener('change', () => { if (S.art.has(codiceDaArt($('#ce-pf').value))) apriArticoloDb(); });
-  fabDb('Aggiungi un componente', () => S.ce ? aggiungiCe() : toast('Apri prima un articolo', 'err'));
+  // niente pulsante + Aggiungi: i componenti si aggiungono dalla riga ＋ in fondo alla tabella
   // la barra «Salva articolo» ora è in alto: il pulsante + Aggiungi resta in basso
   $$('#ce-modo button').forEach(b => b.addEventListener('click', () => modoCe(b.dataset.m)));
   const m = (S.dbMem || {}).componenti, modo = S.ceModo || 'articolo';
@@ -4828,7 +4833,7 @@ function disegnaCe() {
       <td class="sub c-ro">${esc(r.codice_materiale || '')}</td><td class="sub c-ro ce-descr" title="${esc(r.descr_materiale || '')}">${esc(r.descr_materiale || '')}</td>
       <td class="n sub c-ro">${fmt(r.prezzo, 2)}</td><td class="sub c-ro">${esc(r.tm || '')}</td>
       <td style="white-space:nowrap">${r.padreUid ? '' : `<button class="btn picc" onclick="aggiungiRinforzo(${r.uid})" title="Aggiungi un rinforzo sotto questo componente">+ rinf.</button>`}
-        <button class="icona" title="Elimina" onclick="togliCe(${r.uid})">✕</button></td></tr>`).join('')}</tbody></table></div>`;
+        <button class="icona" title="Elimina" onclick="togliCe(${r.uid})">✕</button></td></tr>`).join('')}<tr class="ce-piu" title="Clic: aggiunge un componente (ogni clic uno in più) · puoi anche incollare più righe da Excel"><td></td><td class="c-centro ce-piu-segno">＋</td><td colspan="${8 + CE_NUM.length}" class="ce-piu-testo">＋ Aggiungi componente</td></tr></tbody></table></div>`;
   const barra = $('#ce-barra'); if (barra) { barra.innerHTML = `<span id="ce-stato" class="sub"></span>
       <button class="btn ce-indietro" id="ce-indietro" onclick="ceIndietro()" title="Torna al passaggio precedente (una modifica alla volta)" ${c.storia && c.storia.length ? '' : 'disabled'}>↶ Indietro</button>
       ${S.ctRitorno && S.ctRitorno.pf === c.pf ? '<button class="btn" onclick="tornaATuttiCe()" title="Scarta le modifiche non salvate e torna a Tutti i componenti, dov\'eri">Annulla modifiche</button>'
@@ -4978,6 +4983,7 @@ function aggiornaStatoCe() {
   $('#ce-salva').disabled = !c.modificato;
   const bi = $('#ce-indietro'); if (bi) bi.disabled = !(c.storia && c.storia.length);
 }
+document.addEventListener('click', e => { const p = e.target.closest && e.target.closest('.tab-ce tr.ce-piu'); if (p && S.ce) aggiungiCe(); }); // riga ＋ dei componenti
 function aggiungiCe(base = {}, campo = 'componente') {
   ceFoto();
   const r = nuovaRigaCe(base);
@@ -5105,7 +5111,6 @@ function gdAnnulla() {
 }
 function gdNuovaRiga(campi) {
   const n = { nid: 'n' + (++GD.seq), c: {} };
-  if (GD.t === 'distinta' && S.filtri.dibaPf) { const pf = codiceDaArt(S.filtri.dibaPf); if (pf) n.c.codice_pf = pf; } // distinta di un articolo: la riga nuova è già sua
   Object.assign(n.c, campi || {});
   GD.nuove.push(n); GD.strutt = true; return n.nid;
 }
@@ -5124,6 +5129,7 @@ function gdScrivi(key, td, v) { // scrive una cella (dalla tastiera, da un incol
   if (String(key).startsWith('n')) {
     const n = GD.nuove.find(x => x.nid === key); if (!n) return false;
     if (val === '') delete n.c[k]; else n.c[k] = val;
+    if (GD.t === 'distinta' && S.filtri.dibaPf && k !== 'codice_pf' && val !== '' && !n.c.codice_pf) { const pf = codiceDaArt(S.filtri.dibaPf); if (pf) n.c.codice_pf = pf; } // distinta di un articolo: la riga nuova è sua
   } else {
     const o = gdOrig(key); if (!o) return false;
     const m = GD.mod[key] || (GD.mod[key] = {}), prima = o[k] === null || o[k] === undefined ? '' : o[k];
@@ -5150,13 +5156,13 @@ function gdRigaHtml(key, v, orig, i, numero) {
     const ed = !elim && gdEditabile(t, c, orig, !orig);
     if (ed && primaEd < 0) primaEd = ci;
     const val = v[c[0]], cambiata = orig ? c[0] in mod : nuova && val !== undefined && val !== '';
-    const manca = (nuova || err) && obbl.includes(c[0]) && (val === undefined || val === null || val === '');
+    const manca = ((nuova && Object.keys(v).length) || err) && obbl.includes(c[0]) && (val === undefined || val === null || val === ''); // riga nuova ancora vuota: niente segni rossi
     const ro = c[2] === 'ro' || (!!orig && gdDaItems(orig, c));
     const testo = piu && ci === primaEd ? '<span class="gd-agg">＋ Aggiungi riga</span>' : gdFmt(c, val);
-    return `<td data-k="${c[0]}"${ed ? ' data-ed="1"' : ''} class="${c[2] === 'n' ? 'n' : ''}${ro ? ' c-ro' : ''}${cambiata ? ' gd-mod' : ''}${manca ? ' gd-manca' : ''}"${ro && gdDaItems(orig || {}, c) ? ' title="Da Items BC"' : piu ? ' title="Scrivi o incolla qui (anche da Excel) per aggiungere righe"' : ''}>${testo}</td>`;
+    return `<td data-k="${c[0]}"${ed ? ' data-ed="1"' : ''} class="${c[2] === 'n' ? 'n' : ''}${ro ? ' c-ro' : ''}${cambiata ? ' gd-mod' : ''}${manca ? ' gd-manca' : ''}"${ro && gdDaItems(orig || {}, c) ? ' title="Da Items BC"' : piu ? ' title="Clic: aggiunge una riga (ogni clic una in più) · oppure scrivi o incolla qui, anche più righe da Excel"' : ''}>${testo}</td>`;
   }).join('');
   const cls = [piu ? 'riga-nuova gd-piu' : '', nuova ? 'riga-nuova gd-nuova' : '', elim ? 'gd-elim' : '', err ? 'gd-err' : ''].filter(Boolean).join(' ');
-  const num = `<td class="gd-n${err ? ' gd-n-err' : ''}" title="${err ? esc(gdTesto(err)) : piu ? '' : 'Clic: sceglie la riga intera (Maiusc+clic: più righe)'}">${err ? '!' : numero}</td>`;
+  const num = `<td class="gd-n${err ? ' gd-n-err' : ''}" title="${err ? esc(gdTesto(err)) : piu ? 'Clic: aggiunge una riga (ogni clic una in più)' : 'Clic: sceglie la riga intera (Maiusc+clic: più righe)'}">${err ? '!' : numero}</td>`;
   const az = piu ? '<td class="gd-az"></td>' : `<td class="gd-az">${orig ? `<button type="button" class="icona" data-gd-mat="${i}" title="Scheda completa">✎</button>` : ''}<button type="button" class="icona" data-gd-del="${key}" title="${elim ? 'Non eliminare più questa riga' : nuova ? 'Togli questa riga nuova' : 'Segna la riga da eliminare (si elimina con «Salva modifiche»)'}">${elim ? '↺' : '🗑'}</button></td>`;
   return `<tr data-id="${key}" class="${cls}">${num}${celle}${az}</tr>`;
 }
@@ -5347,9 +5353,22 @@ document.addEventListener('keydown', e => {
   if (k.length === 1 && td) { e.preventDefault(); gdEdita(td, k); } // si comincia a scrivere: la cella si apre con quel carattere
 });
 document.addEventListener('dblclick', e => { const td = e.target.closest && e.target.closest('#an-tab td[data-ed]'); if (td) gdEdita(td); });
+function gdAggiungiRiga() { // ＋: una riga vuota in più (sopra la riga ＋), con la prima cella già scelta per scrivere
+  if (GD.edit) GD.edit.fine(true);
+  gdFoto(); const nid = gdNuovaRiga(); gdDisegna();
+  const g = GRIGLIE.find(x => x.tabella), tr = $(`#an-tab tr[data-id="${nid}"]`); if (!tr) return;
+  const td = [...tr.cells].find(xOk), r = xRighe(g).indexOf(tr); if (!td || r < 0) return;
+  XS = { g, r0: r, r1: r, c0: td.cellIndex, c1: td.cellIndex }; xMostra();
+  const piu = $('#an-tab tr[data-id="+"]'); (piu || td).scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+document.addEventListener('mousedown', e => { // clic sul ＋ (numero o scritta della riga ＋): aggiunge una riga; ogni clic una in più
+  if (e.button !== 0) return;
+  const p = e.target.closest && e.target.closest('#an-tab tr.gd-piu td'); if (!p || !(p.classList.contains('gd-n') || p.querySelector('.gd-agg'))) return;
+  e.preventDefault(); e.stopPropagation(); gdAggiungiRiga();
+}, true);
 document.addEventListener('mousedown', e => { // clic sul numero della riga (o su # per tutte): sceglie la riga intera
   if (e.button !== 0) return;
-  const n = e.target.closest && e.target.closest('#an-tab td.gd-n, #an-tab th.gd-n'); if (!n) return;
+  const n = e.target.closest && e.target.closest('#an-tab td.gd-n, #an-tab th.gd-n'); if (!n || n.closest('tr.gd-piu')) return;
   const g = GRIGLIE.find(x => x.tabella), righe = xRighe(g); if (!righe.length) return;
   e.preventDefault();
   if (GD.edit) GD.edit.fine(true);
