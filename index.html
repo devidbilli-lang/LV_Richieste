@@ -2232,10 +2232,12 @@ window.addEventListener('resize', () => { if (MR) mrPosiziona(); });
 let RS = null, rsTrascina = false;
 const rsTd = el => { const td = el && el.closest && el.closest('td'); return td && td.closest('.tabwrap table') && !td.closest('thead, tfoot') ? td : null; };
 const rsNum = t => { const s = String(t ?? '').replace(/ /g, ' ').trim().replace(/\s*(€|%|s|min)$/i, ''); return /^-?\d{1,3}(\.\d{3})*(,\d+)?$|^-?\d+(,\d+)?$|^-?\d+\.\d+$/.test(s) ? Number(/,/.test(s) || /^\-?\d{1,3}(\.\d{3})+$/.test(s) ? s.replace(/\./g, '').replace(',', '.') : s) : null; };
+// righe che non si vedono (filtro ▾ sulle colonne, filtri di Avanzamento, dettagli chiusi): fuori dalla somma anche se la selezione le attraversa
+const rsNascosta = tr => tr.hidden || tr.classList.contains('cf-nascosta') || tr.style.display === 'none';
 function rsInt(s) { return { r0: Math.min(s.r0, s.r1), r1: Math.max(s.r0, s.r1), c0: Math.min(s.c0, s.c1), c1: Math.max(s.c0, s.c1) }; }
 function rsCelle() { // celle scelte in tutte le zone (Ctrl+clic), una volta sola, in ordine
   const righe = [...RS.tb.rows], out = [], vista = new Set();
-  for (const A of [...(RS.extra || []), RS].map(rsInt)) for (let r = A.r0; r <= Math.min(A.r1, righe.length - 1); r++) for (const td of (righe[r].hidden ? [] : righe[r].cells)) if (td.cellIndex >= A.c0 && td.cellIndex <= A.c1 && !vista.has(td)) { vista.add(td); out.push({ r, td }); }
+  for (const A of [...(RS.extra || []), RS].map(rsInt)) for (let r = A.r0; r <= Math.min(A.r1, righe.length - 1); r++) for (const td of (rsNascosta(righe[r]) ? [] : righe[r].cells)) if (td.cellIndex >= A.c0 && td.cellIndex <= A.c1 && !vista.has(td)) { vista.add(td); out.push({ r, td }); }
   return out.sort((a, b) => a.r - b.r || a.td.cellIndex - b.td.cellIndex);
 }
 function aggiornaSomma() { // Somma · Media · Celle, quando le celle scelte sono almeno 2
@@ -3103,12 +3105,13 @@ function cfApplica(tab) {
     if (cfDato(tr, d.nTot)) { tot++; const ok = !att || cfPassa(f, tr, d.cols); if (tr.classList.contains('cf-nascosta') === ok) tr.classList.toggle('cf-nascosta', !ok); if (ok) vis++; prec = tr; }
     else if (tr.classList.contains('el-det')) tr.classList.toggle('cf-nascosta', !!prec && prec.classList.contains('cf-nascosta')); // dettaglio del gruppo: segue il suo gruppo
   }
+  if (RS && tab.contains(RS.tb)) rsMostra(); // celle scelte con la somma: le righe appena nascoste dal filtro escono dal conto
   if (att) { // le righe nascoste escono dalla selezione
     let k = 0; tab.querySelectorAll('tr.cf-nascosta input[data-selr]:checked, tr.cf-nascosta input[data-seln]:checked').forEach(cb => { segnaSel(cb, false); k++; }); if (k) aggiornaSelRighe();
     if (d.id === 'an-tab') { let j = 0; tab.querySelectorAll('tr.cf-nascosta input[data-sel]:checked').forEach(cb => { cb.checked = false; S.selAna.delete(Number(cb.dataset.sel)); j++; }); if (j) aggiornaSelAna(); }
   }
-  if (att && d.id === 'r-tab') setTimeout(provaAltreRighe, 60);
-  if (att && d.id === 'an-tab' && typeof gdAltre === 'function') setTimeout(() => gdAltre(true), 60); // Database: il filtro vede tutte le righe, non solo quelle caricate // Inserimento Dati: con il filtro si caricano anche le altre righe del periodo
+  if (att && d.id === 'r-tab') setTimeout(provaAltreRighe, 60); // Inserimento Dati: con il filtro si caricano anche le altre righe del periodo
+  if (att && d.id === 'an-tab' && typeof gdAltre === 'function') setTimeout(() => gdAltre(true), 60); // Database: il filtro vede tutte le righe, non solo quelle caricate
   const info = CF_INFO[d.id] && $(CF_INFO[d.id]);
   if (info) {
     let sp = info.querySelector('.cf-conta'); const v = att ? `${vis}/${tot}/${att}` : '';
