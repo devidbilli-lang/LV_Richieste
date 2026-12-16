@@ -696,7 +696,7 @@ tr.sel td{background:#fff4d6!important}
 .btn-stampa{display:inline-flex;align-items:center;gap:7px}
 .btn-stampa svg{width:18px;height:18px;flex:0 0 auto}
 .mod-tela .intestazione{margin-bottom:12px}
-.mod-griglia{display:grid;grid-template-columns:minmax(0,61fr) minmax(0,23.5fr) minmax(0,14.5fr);grid-template-rows:128px 168px 64px minmax(320px,1fr);gap:9px;padding:0 4px;min-height:calc(100vh - 290px)}
+.mod-griglia{display:grid;grid-template-columns:minmax(0,61fr) minmax(0,23.5fr) minmax(0,14.5fr);grid-template-rows:128px 168px minmax(64px,auto) minmax(320px,1fr);gap:9px;padding:0 4px;min-height:calc(100vh - 290px)}
 .mod-pan{background:#fff;border:2px solid var(--mod-blu);border-radius:9px;position:relative;min-width:0}
 .mod-tab{grid-row:1 / 5;padding:8px 10px;overflow:auto}
 .mod-sku{display:flex;align-items:flex-start;gap:12px;padding:14px 14px 14px 30px}
@@ -719,7 +719,11 @@ tr.sel td{background:#fff4d6!important}
 .mod-mat{grid-column:2 / 4;grid-row:4;padding:8px 10px}
 .mod-ric{grid-column:2 / 4;grid-row:3;display:flex;align-items:center;gap:14px;padding:8px 16px 8px 30px}
 .mod-ric .mod-lab{margin:0;white-space:nowrap}
-.mod-ric b{flex:1;min-width:0;text-align:right;font-weight:600;font-size:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mod-ric-nomi{flex:1;min-width:0;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:2px 18px;font-weight:600;font-size:24px;line-height:1.2;text-align:right}
+.mod-ric-nomi span{white-space:nowrap}
+.mod-ric-nomi span:not(:last-child)::after{content:'·';margin-left:18px;color:var(--mod-blu);font-weight:800}
+.mod-ric-nomi.molti{font-size:18px;gap:2px 12px}
+.mod-ric-nomi.molti span:not(:last-child)::after{margin-left:12px}
 .mod-mat h3{text-align:center;font-weight:500;font-size:24px;margin:2px 0 12px}
 .mod-mat-riga{position:relative;display:flex;align-items:center;gap:14px;border:1.5px solid #f9b07c;background:#fff3e8;border-radius:2px;padding:8px 10px 8px 26px;margin-bottom:9px;font-size:14.5px}
 .mod-mat-riga .mod-barra{left:6px;top:6px;height:calc(100% - 12px)}
@@ -787,7 +791,8 @@ tr.sel td{background:#fff4d6!important}
   .mod-num input{font-size:34px!important;height:auto}
   .mod-ric{padding:2mm 4mm 2mm 7mm!important;min-height:0!important}
   .mod-ric .mod-barra{left:2.5mm!important;top:2mm!important;height:calc(100% - 4mm)!important}
-  .mod-ric b{font-size:17px!important;white-space:normal!important}
+  .mod-ric-nomi{font-size:17px!important}
+  .mod-ric-nomi.molti{font-size:13px!important}
   .mod-mat{padding:2mm 3mm!important;overflow:hidden}
   .mod-mat h3{font-size:16px;margin:0 0 2mm}
   .mod-mat-riga{font-size:11px;padding:4px 6px 4px 18px;margin-bottom:2mm;gap:8px}
@@ -3896,7 +3901,7 @@ function vistaModulo() {
       <section class="mod-pan mod-kpi"><span class="mod-barra"></span><div class="mod-kpi-gr" id="mo-kpi"></div></section>
       <section class="mod-pan mod-num"><div class="mod-lab c">N° Richiesta</div>
         <input id="mo-num" list="dl-numeri" value="${esc(S.filtri.modulo || '')}" placeholder="—" autocomplete="off" title="Scrivi il N° richiesta e premi Invio"><datalist id="dl-numeri"></datalist></section>
-      <section class="mod-pan mod-ric"><span class="mod-barra"></span><div class="mod-lab">Richiedente</div><b id="mo-ric"></b></section>
+      <section class="mod-pan mod-ric"><span class="mod-barra"></span><div class="mod-lab" id="mo-ric-lab">Richiedente</div><div id="mo-ric" class="mod-ric-nomi"></div></section>
       <section class="mod-pan mod-mat"><h3>Consumo Materiali</h3><div id="mo-mat"></div></section>
     </div></div>`;
   applicaSfondo(); disegnaModulo();
@@ -3951,8 +3956,10 @@ function disegnaModulo() {
   $('#mo-sku').textContent = m ? m.sku : '';
   $('#mo-descr').textContent = m ? m.descrizione : '';
   $('#mo-descr').title = m ? m.descrizione : '';
-  const ric = m && m.richiesta && m.richiesta.richiedente ? m.richiesta.richiedente : '';
-  $('#mo-ric').textContent = m ? ric || '—' : ''; $('#mo-ric').title = ric; // chi ha fatto la richiesta
+  const ric = m ? (m.richiedenti && m.richiedenti.length ? m.richiedenti : m.richiesta && m.richiesta.richiedente ? [m.richiesta.richiedente] : []) : []; // tutti: uno per scheda delle righe
+  $('#mo-ric').innerHTML = m ? (ric.length ? ric.map(x => `<span>${esc(x)}</span>`).join('') : '<span>—</span>') : '';
+  $('#mo-ric').classList.toggle('molti', ric.length > 2); $('#mo-ric').title = ric.join(' · ');
+  $('#mo-ric-lab').textContent = ric.length > 1 ? 'Richiedenti' : 'Richiedente';
   const tot = k => righe.reduce((a, x) => a + (Number(x[k]) || 0), 0);
   $('#mo-kpi').innerHTML = [['min_taglio', 'Minuti Taglio'], ['min_prep', 'Minuti Preparazione'], ['min_ting', 'Minuti Tingitura'], ['min_rma', 'Minuti RMA']]
     .map(([k, t]) => `<div><b>${m ? fmt(tot(k), 1) : '—'}</b><span>${t}</span></div>`).join('');
