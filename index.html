@@ -749,7 +749,7 @@ tr.sel td{background:#fff4d6!important}
   main{padding:0;max-width:none}
   .fab,#db-fab{display:none!important}
   .mod-tela{border-radius:0;padding-top:0}
-  .mod-griglia{min-height:0;grid-template-columns:minmax(0,61fr) minmax(0,23.5fr) minmax(0,14.5fr)!important;grid-template-rows:auto auto auto 1fr!important;min-height:166mm!important}
+  .mod-griglia{grid-template-columns:minmax(0,57fr) minmax(0,26fr) minmax(0,17fr)!important;grid-template-rows:auto auto auto 1fr!important;min-height:0!important;height:165mm!important;gap:2.5mm!important;padding:0!important}
   .mod-tab{grid-column:auto!important;grid-row:1 / 5!important;overflow:visible}
   .mod-mat{grid-column:2 / 4!important;grid-row:4!important}
   .mod-ric{grid-column:2 / 4!important;grid-row:3!important;min-height:14mm}
@@ -759,6 +759,39 @@ tr.sel td{background:#fff4d6!important}
   .mod-kpi-gr b{font-size:24px}
   .mod-rep select{-webkit-appearance:none;appearance:none}
   .mod-num input{border-bottom-color:transparent!important;caret-color:transparent}
+  /* Modulo in stampa: tutto in un foglio A4 orizzontale, niente colonne tagliate né testi sovrapposti */
+  .mod-tela{padding:0!important;break-inside:avoid;page-break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .mod-tela .intestazione{margin-bottom:3mm!important}
+  .mod-pan{border-width:1.5px}
+  .mod-tab{padding:2mm!important;overflow:hidden!important}
+  .mod-tabella{width:100%;table-layout:auto;font-size:11.5px}
+  .mod-tabella th{font-size:11.5px;padding:4px 4px 5px;cursor:default}
+  .mod-tabella td{padding:1px 4px;font-size:11.5px}
+  .mod-tabella td.sx{white-space:normal;word-break:break-word}
+  .mod-tabella tr.rinf td{font-size:10px}
+  .mod-fr{display:none}
+  .mod-sku{flex-direction:column;align-items:stretch;gap:1.5mm;padding:3mm 3mm 3mm 7mm!important;min-height:0!important}
+  .mod-sku b{font-size:13px;white-space:normal;word-break:break-all}
+  .mod-descr{text-align:left!important;font-size:12px!important;white-space:normal!important;overflow:visible!important}
+  .mod-sku .mod-barra{height:calc(100% - 6mm)!important;top:3mm!important;left:2.5mm!important}
+  .mod-rep{padding:3mm!important}
+  .mod-rep select{font-size:13px;padding:3px 6px}
+  .mod-lab{font-size:12px;margin-bottom:2mm}
+  .mod-lab.c{font-size:13px}
+  .mod-kpi{padding:3mm 3mm 3mm 7mm!important;min-height:0!important}
+  .mod-kpi .mod-barra{left:2.5mm!important;top:3mm!important;height:calc(100% - 6mm)!important}
+  .mod-kpi-gr{gap:2mm 4mm}
+  .mod-kpi-gr b{font-size:20px!important}
+  .mod-kpi-gr span{font-size:10px}
+  .mod-num{padding:3mm 2mm!important}
+  .mod-num input{font-size:34px!important;height:auto}
+  .mod-ric{padding:2mm 4mm 2mm 7mm!important;min-height:0!important}
+  .mod-ric .mod-barra{left:2.5mm!important;top:2mm!important;height:calc(100% - 4mm)!important}
+  .mod-ric b{font-size:17px!important;white-space:normal!important}
+  .mod-mat{padding:2mm 3mm!important;overflow:hidden}
+  .mod-mat h3{font-size:16px;margin:0 0 2mm}
+  .mod-mat-riga{font-size:11px;padding:4px 6px 4px 18px;margin-bottom:2mm;gap:8px}
+  .mod-mat-riga .mod-barra{left:5px;top:4px;height:calc(100% - 8px)}
   .card{border:0;box-shadow:none;padding:0}
   @page{size:A4 landscape;margin:12mm}
 }
