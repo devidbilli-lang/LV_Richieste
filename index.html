@@ -441,6 +441,16 @@ tr.cf-nascosta{display:none!important}
 .cf-btn{margin-left:2px;padding:2px}
 .cf-conta a{margin-left:4px}
 #av-tab tr[hidden]{display:none!important}
+/* Avanzamento più compatto: righe basse; poi avAdatta() lo rimpicciolisce finché entra nella larghezza dello schermo */
+#av-tab td{padding-top:2px;padding-bottom:2px;line-height:1.3}
+#av-tab th{padding-top:5px;padding-bottom:5px}
+#av-tab .cella-rep{padding:1px 6px;min-width:58px}
+#av-tab td .btn.picc{padding:1px 7px}
+#av-tab th,#av-tab td{padding-left:4px;padding-right:4px}
+#av-tab td.av-descr{white-space:normal;min-width:190px;max-width:260px;line-height:1.2} /* la descrizione va a capo invece di allargare il tabellone */
+#av-tab td.wrap{max-width:170px}
+#av-tab .sel-prep{max-width:130px}
+#av-tab .cella-rep{min-width:52px}
 .pop.pop-filtro{width:290px;font-style:normal}
 .pop-filtro .pf-cerca{width:100%;margin-bottom:6px;padding:6px 10px;border:1px solid var(--bordo);border-radius:8px;font-size:13px}
 .pop-filtro .pf-lista{max-height:280px;overflow:auto;border:1px solid var(--bordo);border-radius:8px;padding:4px}
@@ -686,9 +696,9 @@ tr.sel td{background:#fff4d6!important}
 .btn-stampa{display:inline-flex;align-items:center;gap:7px}
 .btn-stampa svg{width:18px;height:18px;flex:0 0 auto}
 .mod-tela .intestazione{margin-bottom:12px}
-.mod-griglia{display:grid;grid-template-columns:minmax(0,61fr) minmax(0,23.5fr) minmax(0,14.5fr);grid-template-rows:128px 168px minmax(320px,1fr);gap:9px;padding:0 4px;min-height:calc(100vh - 290px)}
+.mod-griglia{display:grid;grid-template-columns:minmax(0,61fr) minmax(0,23.5fr) minmax(0,14.5fr);grid-template-rows:128px 168px 64px minmax(320px,1fr);gap:9px;padding:0 4px;min-height:calc(100vh - 290px)}
 .mod-pan{background:#fff;border:2px solid var(--mod-blu);border-radius:9px;position:relative;min-width:0}
-.mod-tab{grid-row:1 / 4;padding:8px 10px;overflow:auto}
+.mod-tab{grid-row:1 / 5;padding:8px 10px;overflow:auto}
 .mod-sku{display:flex;align-items:flex-start;gap:12px;padding:14px 14px 14px 30px}
 .mod-sku b{font-weight:500;font-size:16px;white-space:nowrap}
 .mod-descr{flex:1;min-width:0;text-align:right;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -706,7 +716,10 @@ tr.sel td{background:#fff4d6!important}
 .mod-num input{flex:1;width:100%;border:0;border-bottom:2px dashed transparent;background:transparent;text-align:center;font:800 58px/1 "Montserrat",sans-serif;padding:0;min-width:0;outline:none;color:#000;border-radius:0;cursor:text}
 .mod-num input:hover,.mod-num input:focus{border-bottom-color:#f9c49b}
 .mod-num input::-webkit-calendar-picker-indicator{display:none!important;opacity:0}
-.mod-mat{grid-column:2 / 4;padding:8px 10px}
+.mod-mat{grid-column:2 / 4;grid-row:4;padding:8px 10px}
+.mod-ric{grid-column:2 / 4;grid-row:3;display:flex;align-items:center;gap:14px;padding:8px 16px 8px 30px}
+.mod-ric .mod-lab{margin:0;white-space:nowrap}
+.mod-ric b{flex:1;min-width:0;text-align:right;font-weight:600;font-size:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mod-mat h3{text-align:center;font-weight:500;font-size:24px;margin:2px 0 12px}
 .mod-mat-riga{position:relative;display:flex;align-items:center;gap:14px;border:1.5px solid #f9b07c;background:#fff3e8;border-radius:2px;padding:8px 10px 8px 26px;margin-bottom:9px;font-size:14.5px}
 .mod-mat-riga .mod-barra{left:6px;top:6px;height:calc(100% - 12px)}
@@ -726,7 +739,8 @@ tr.sel td{background:#fff4d6!important}
 @media (max-width:1000px){
   .mod-griglia{grid-template-columns:1fr 1fr;grid-template-rows:auto;min-height:0}
   .mod-tab{grid-column:1 / 3;grid-row:auto;max-height:none}
-  .mod-mat{grid-column:1 / 3}
+  .mod-mat{grid-column:1 / 3;grid-row:auto}
+  .mod-ric{grid-column:1 / 3;grid-row:auto;min-height:60px}
   .mod-sku,.mod-rep{min-height:110px}.mod-kpi,.mod-num{min-height:150px}
 }
 @media print{
@@ -735,9 +749,10 @@ tr.sel td{background:#fff4d6!important}
   main{padding:0;max-width:none}
   .fab,#db-fab{display:none!important}
   .mod-tela{border-radius:0;padding-top:0}
-  .mod-griglia{min-height:0;grid-template-columns:minmax(0,61fr) minmax(0,23.5fr) minmax(0,14.5fr)!important;grid-template-rows:auto auto 1fr!important;min-height:166mm!important}
-  .mod-tab{grid-column:auto!important;grid-row:1 / 4!important;overflow:visible}
-  .mod-mat{grid-column:2 / 4!important}
+  .mod-griglia{min-height:0;grid-template-columns:minmax(0,61fr) minmax(0,23.5fr) minmax(0,14.5fr)!important;grid-template-rows:auto auto auto 1fr!important;min-height:166mm!important}
+  .mod-tab{grid-column:auto!important;grid-row:1 / 5!important;overflow:visible}
+  .mod-mat{grid-column:2 / 4!important;grid-row:4!important}
+  .mod-ric{grid-column:2 / 4!important;grid-row:3!important;min-height:14mm}
   .mod-sku,.mod-rep,.mod-kpi,.mod-num{min-height:0!important}
   .mod-sku{min-height:28mm!important}.mod-kpi{min-height:36mm!important}
   .mod-descr,.mod-mat-riga span:last-child{white-space:normal;overflow:visible}
@@ -2967,14 +2982,15 @@ function vistaAvanzamento() {
     </div>
     <div id="av-tab"><div class="vuoto">Caricamento…</div></div>`;
   $$('#av-tipo button').forEach(b => b.addEventListener('click', () => { if ((f.tipo || '') === b.dataset.t) return; f.tipo = b.dataset.t; f.cf = {}; vistaAvanzamento(); }));
-  $$('#av-stato, #av-dal, #av-al').forEach(el => el.addEventListener('change', caricaAvanzamento));
-  let tq; $('#av-q').addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(caricaAvanzamento, 400); });
-  $('#av-q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(tq); caricaAvanzamento(); } });
+  $$('#av-stato, #av-dal, #av-al').forEach(el => el.addEventListener('change', () => caricaAvanzamento({ inizio: true })));
+  let tq; $('#av-q').addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(() => caricaAvanzamento({ inizio: true }), 400); });
+  $('#av-q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(tq); caricaAvanzamento({ inizio: true }); } });
   if (isMag()) fabDb(f.tipo === 'accessori' ? 'Nuova richiesta accessori senza righe' : 'Nuova richiesta senza righe', nuovaRichiestaManuale);
   attivaAnno();
   caricaAvanzamento();
 }
-async function caricaAvanzamento() {
+async function caricaAvanzamento(opz = {}) {
+  if (!opz || typeof opz !== 'object' || opz instanceof Event) opz = {};
   const f = S.filtri.av;
   f.stato = $('#av-stato').value; f.q = $('#av-q').value.trim(); f.dal = $('#av-dal').value; f.al = $('#av-al').value;
   const seq = S.seqAv = (S.seqAv || 0) + 1;
@@ -2983,7 +2999,7 @@ async function caricaAvanzamento() {
     S.prossimo = r.prossimo_numero; S.prossimoAcc = r.prossimo_accessori;
     if (!$('#av-tab') || seq !== S.seqAv) return;
     S.cache.rich = r.richieste;
-    disegnaAvanzamento();
+    disegnaAvanzamento(opz.evid, opz.inizio);
   } catch (e) { toast(e.message, 'err'); }
 }
 const repInfo = k => REPARTI.find(x => x[0] === k) || ['consegna', 'Assemblaggio', false]; // «consegna»: data di assemblaggio degli accessori
@@ -2996,7 +3012,27 @@ function cellaRep(rq, i, k) {
   return `<button class="${cls}" ${isMag() ? `onclick="popRep(event,${i},'${k}')"` : ''} title="${d ? dIt(d) : 'Nessuna data'}${conFlag ? ' · Flag ' + (fl ? 'sì' : 'no') : ''}">${txt}${fl ? ' ✓' : ''}</button>`;
 }
 const numChiusa = q => q.stato === 'Chiusa' ? ' class="av-num-chiusa"' : ''; // richiesta chiusa: N° verde come nelle schede di Inserimento dati
-function disegnaAvanzamento() { disegnaAvanzamentoBase(); filtriColonneAv(); }
+// ridisegnando (dopo una modifica o l'aggiornamento automatico) la tabella resta dov'era; la riga modificata lampeggia
+function disegnaAvanzamento(evid, inizio) {
+  const w0 = $('#av-tab .tabwrap'), pos = w0 && !inizio ? { t: w0.scrollTop, l: w0.scrollLeft } : null, y = window.scrollY;
+  disegnaAvanzamentoBase(); filtriColonneAv(); avAdatta();
+  const w = $('#av-tab .tabwrap'); if (!w) return;
+  if (pos) { w.scrollTop = pos.t; w.scrollLeft = pos.l; window.scrollTo(window.scrollX, y); }
+  const tr = evid != null ? $(`#av-tab tr[data-id="${evid}"]`) : null;
+  if (tr && !tr.hidden) {
+    const wr = w.getBoundingClientRect(), rr = tr.getBoundingClientRect(), th = w.querySelector('thead'), su = wr.top + (th ? th.getBoundingClientRect().height : 0);
+    if (rr.top < su || rr.bottom > wr.bottom) w.scrollTop += rr.top - su - (wr.bottom - su) / 2 + rr.height / 2; // solo se era uscita dalla vista
+    tr.classList.add('evidenzia');
+  }
+}
+// il tabellone entra tutto nella larghezza dello schermo: si rimpicciolisce quanto serve (mai sotto il 55%)
+function avAdatta() {
+  const w = $('#av-tab .tabwrap'), t = w && w.querySelector('table'); if (!t) return;
+  t.style.zoom = '';
+  const dispo = w.clientWidth, serve = t.scrollWidth;
+  if (serve > dispo + 1) t.style.zoom = String(Math.max(0.55, Math.floor(dispo / serve * 1000) / 1000));
+}
+window.addEventListener('resize', () => { if (S.vista === 'avanzamento') { clearTimeout(avAdatta.t); avAdatta.t = setTimeout(avAdatta, 120); } });
 // --- Avanzamento: filtro su ogni colonna come in Excel (si spuntano i valori da vedere) ---
 const ICONA_FILTRO = '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></svg>';
 function avColonne() { // colonne filtrabili: [indice, nome dell'intestazione]
@@ -3201,15 +3237,15 @@ function disegnaAvanzamentoBase() {
   if (acc) { // accessori: N° «N a» e data di assemblaggio
     $('#av-tab').innerHTML = `<div class="tabwrap tab-alta"><table><thead><tr><th>N°</th><th>Articolo</th><th>Descrizione</th><th>Elaborata</th><th>Richiedente</th><th class="n">Righe</th><th class="n">Pz</th>
       <th class="rep-av rep-av-assemblaggio" style="text-align:center">Data assemblaggio</th><th>Stato</th><th>Note</th></tr></thead>
-      <tbody>${L.map((q, i) => `<tr><td${numChiusa(q)}><a href="#" onclick="apriDettaglio(${q.id});return false"><b>${esc(q.numero)}</b></a></td><td>${esc(q.codice_articolo || '')}</td><td>${esc(q.descrizione || '')}</td>
+      <tbody>${L.map((q, i) => `<tr data-id="${q.id}"><td${numChiusa(q)}><a href="#" onclick="apriDettaglio(${q.id});return false"><b>${esc(q.numero)}</b></a></td><td>${esc(q.codice_articolo || '')}</td><td class="av-descr">${esc(q.descrizione || '')}</td>
         <td>${dIt(q.data_elab)}</td><td>${esc(q.richiedente || '')}</td><td class="n">${fmtN(q.n_righe)}</td><td class="n">${fmtN(q.pz)}</td>
         <td class="rep-av rep-av-assemblaggio" style="text-align:center">${cellaRep(q, i, 'consegna')}</td><td>${stato(q, i)}</td><td class="wrap">${note(q, i)}</td></tr>`).join('')}</tbody></table></div>`;
     return;
   }
   $('#av-tab').innerHTML = `<div class="tabwrap tab-alta"><table><thead><tr><th>N°</th><th>Articolo</th><th>Descrizione</th><th>Elaborata</th><th>Richiedente</th><th class="n">Righe</th><th class="n">Pz</th>
     ${REPARTI.map(r => `<th class="rep-av rep-av-${r[0]}" style="text-align:center">${r[1]}</th>`).join('')}<th>Stato</th><th>Note</th></tr></thead>
-    <tbody>${L.map((q, i) => `<tr>
-      <td${numChiusa(q)}><a href="#" onclick="apriDettaglio(${q.id});return false"><b>${esc(q.numero)}</b></a></td><td>${esc(q.codice_articolo || '')}</td><td>${esc(q.descrizione || '')}</td>
+    <tbody>${L.map((q, i) => `<tr data-id="${q.id}">
+      <td${numChiusa(q)}><a href="#" onclick="apriDettaglio(${q.id});return false"><b>${esc(q.numero)}</b></a></td><td>${esc(q.codice_articolo || '')}</td><td class="av-descr">${esc(q.descrizione || '')}</td>
       <td>${dIt(q.data_elab)}</td><td>${esc(q.richiedente || '')}</td><td class="n">${fmtN(q.n_righe)}</td><td class="n">${fmtN(q.pz)}</td>
       ${REPARTI.map(r => `<td class="rep-av rep-av-${r[0]}" style="text-align:center">${cellaRep(q, i, r[0])}</td>`).join('')}
       <td>${isMag() ? `<button class="btn picc" onclick="toggleChiusa(${i})">${q.stato === 'Chiusa' ? '<span class="badge b-chiusa">Chiusa</span>' : '<span class="badge b-corso">Aperta</span>'}</button>`
@@ -3246,7 +3282,7 @@ async function aggiornaRich(i, body) {
   try {
     const r = await api('/api/richieste/' + q.id, { method: 'PUT', body });
     Object.assign(q, r.richiesta);
-    disegnaAvanzamento();
+    disegnaAvanzamento(q.id); // si resta sulla riga appena modificata
   } catch (e) { toast(e.message, 'err'); }
 }
 async function toggleChiusa(i) {
@@ -3827,6 +3863,7 @@ function vistaModulo() {
       <section class="mod-pan mod-kpi"><span class="mod-barra"></span><div class="mod-kpi-gr" id="mo-kpi"></div></section>
       <section class="mod-pan mod-num"><div class="mod-lab c">N° Richiesta</div>
         <input id="mo-num" list="dl-numeri" value="${esc(S.filtri.modulo || '')}" placeholder="—" autocomplete="off" title="Scrivi il N° richiesta e premi Invio"><datalist id="dl-numeri"></datalist></section>
+      <section class="mod-pan mod-ric"><span class="mod-barra"></span><div class="mod-lab">Richiedente</div><b id="mo-ric"></b></section>
       <section class="mod-pan mod-mat"><h3>Consumo Materiali</h3><div id="mo-mat"></div></section>
     </div></div>`;
   applicaSfondo(); disegnaModulo();
@@ -3881,6 +3918,8 @@ function disegnaModulo() {
   $('#mo-sku').textContent = m ? m.sku : '';
   $('#mo-descr').textContent = m ? m.descrizione : '';
   $('#mo-descr').title = m ? m.descrizione : '';
+  const ric = m && m.richiesta && m.richiesta.richiedente ? m.richiesta.richiedente : '';
+  $('#mo-ric').textContent = m ? ric || '—' : ''; $('#mo-ric').title = ric; // chi ha fatto la richiesta
   const tot = k => righe.reduce((a, x) => a + (Number(x[k]) || 0), 0);
   $('#mo-kpi').innerHTML = [['min_taglio', 'Minuti Taglio'], ['min_prep', 'Minuti Preparazione'], ['min_ting', 'Minuti Tingitura'], ['min_rma', 'Minuti RMA']]
     .map(([k, t]) => `<div><b>${m ? fmt(tot(k), 1) : '—'}</b><span>${t}</span></div>`).join('');
