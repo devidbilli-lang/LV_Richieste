@@ -449,6 +449,8 @@ tr.cf-nascosta{display:none!important}
 #av-tab th,#av-tab td{padding-left:4px;padding-right:4px}
 #av-tab td.av-descr{white-space:normal;min-width:190px;max-width:260px;line-height:1.2} /* la descrizione va a capo invece di allargare il tabellone */
 #av-tab td.wrap{max-width:170px}
+#av-tab td.av-ric{white-space:normal;min-width:110px;max-width:190px;line-height:1.2} /* più richiedenti: vanno a capo */
+input.ric-auto{background:var(--grigio-chiaro)!important;color:#333;cursor:default}
 #av-tab .sel-prep{max-width:130px}
 #av-tab .cella-rep{min-width:52px}
 .pop.pop-filtro{width:290px;font-style:normal}
@@ -753,7 +755,7 @@ tr.sel td{background:#fff4d6!important}
   main{padding:0;max-width:none}
   .fab,#db-fab{display:none!important}
   .mod-tela{border-radius:0;padding-top:0}
-  .mod-griglia{grid-template-columns:minmax(0,57fr) minmax(0,26fr) minmax(0,17fr)!important;grid-template-rows:auto auto auto 1fr!important;min-height:0!important;height:165mm!important;gap:2.5mm!important;padding:0!important}
+  .mod-griglia{grid-template-columns:minmax(0,57fr) minmax(0,26fr) minmax(0,17fr)!important;grid-template-rows:auto auto auto 1fr!important;min-height:0!important;height:auto!important;flex:1 1 auto;gap:2.5mm!important;padding:0!important}
   .mod-tab{grid-column:auto!important;grid-row:1 / 5!important;overflow:visible}
   .mod-mat{grid-column:2 / 4!important;grid-row:4!important}
   .mod-ric{grid-column:2 / 4!important;grid-row:3!important;min-height:14mm}
@@ -764,8 +766,10 @@ tr.sel td{background:#fff4d6!important}
   .mod-rep select{-webkit-appearance:none;appearance:none}
   .mod-num input{border-bottom-color:transparent!important;caret-color:transparent}
   /* Modulo in stampa: tutto in un foglio A4 orizzontale, niente colonne tagliate né testi sovrapposti */
-  .mod-tela{padding:0!important;break-inside:avoid;page-break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .mod-tela .intestazione{margin-bottom:3mm!important}
+  /* il modulo occupa esattamente l'area stampabile del foglio (100vh in stampa), con qualsiasi margine scelto nella finestra di stampa */
+  .mod-tela{padding:0!important;break-inside:avoid;page-break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact;
+    height:calc(100vh - 3mm);max-height:calc(100vh - 3mm);display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box}
+  .mod-tela .intestazione{margin-bottom:3mm!important;flex:none}
   .mod-pan{border-width:1.5px}
   .mod-tab{padding:2mm!important;overflow:hidden!important}
   .mod-tabella{width:100%;table-layout:auto;font-size:11.5px}
@@ -798,7 +802,7 @@ tr.sel td{background:#fff4d6!important}
   .mod-mat-riga{font-size:11px;padding:4px 6px 4px 18px;margin-bottom:2mm;gap:8px}
   .mod-mat-riga .mod-barra{left:5px;top:4px;height:calc(100% - 8px)}
   .card{border:0;box-shadow:none;padding:0}
-  @page{size:A4 landscape;margin:12mm}
+  @page{size:A4 landscape} /* margini: quelli predefiniti della finestra di stampa */
 }
 @media (max-width:700px){
   .pannello{max-height:62vh}
@@ -2957,7 +2961,7 @@ async function assegnaN(g) {
       <label class="campo">N° richiesta<input id="a-num" value="${esc(acc ? S.prossimoAcc : S.prossimo)}"></label>
       <label class="campo">Codice articolo<input id="a-art" value="${esc(sku)}"></label>
       <label class="campo">Data elaborazione<input type="date" id="a-data" value="${oggi()}"></label>
-      <label class="campo">Richiedente<input id="a-rich" value="${esc(sc ? (sc.richiedente || sc.nome.toUpperCase()) : '')}"></label>
+      <label class="campo">Richiedente <span class="sub" style="font-weight:400">· automatico</span><input id="a-rich" readonly tabindex="-1" class="ric-auto" title="Automatico: il richiedente di ogni scheda delle righe (si imposta in Profili)" value="${esc(richiedentiDi(sel))}"></label>
       ${acc ? `<label class="campo">Data assemblaggio<div class="riga-flex" style="flex-wrap:nowrap"><input type="date" id="a-cons"><button class="btn picc" type="button" onclick="$('#a-cons').value=oggi()">Oggi</button></div></label>`
         : `<label class="campo">Entrata taglio<div class="riga-flex" style="flex-wrap:nowrap"><input type="date" id="a-tag"><button class="btn picc" type="button" onclick="$('#a-tag').value=oggi()">Oggi</button></div></label>`}
       <label class="campo largo">Note<input id="a-note"></label>
@@ -3276,7 +3280,7 @@ function disegnaAvanzamentoBase() {
     $('#av-tab').innerHTML = `<div class="tabwrap tab-alta"><table><thead><tr><th>N°</th><th>Articolo</th><th>Descrizione</th><th>Elaborata</th><th>Richiedente</th><th class="n">Righe</th><th class="n">Pz</th>
       <th class="rep-av rep-av-assemblaggio" style="text-align:center">Data assemblaggio</th><th>Stato</th><th>Note</th></tr></thead>
       <tbody>${L.map((q, i) => `<tr data-id="${q.id}"><td${numChiusa(q)}><a href="#" onclick="apriDettaglio(${q.id});return false"><b>${esc(q.numero)}</b></a></td><td>${esc(q.codice_articolo || '')}</td><td class="av-descr">${esc(q.descrizione || '')}</td>
-        <td>${dIt(q.data_elab)}</td><td>${esc(q.richiedente || '')}</td><td class="n">${fmtN(q.n_righe)}</td><td class="n">${fmtN(q.pz)}</td>
+        <td>${dIt(q.data_elab)}</td><td class="av-ric">${esc(q.richiedente || '')}</td><td class="n">${fmtN(q.n_righe)}</td><td class="n">${fmtN(q.pz)}</td>
         <td class="rep-av rep-av-assemblaggio" style="text-align:center">${cellaRep(q, i, 'consegna')}</td><td>${stato(q, i)}</td><td class="wrap">${note(q, i)}</td></tr>`).join('')}</tbody></table></div>`;
     return;
   }
@@ -3284,7 +3288,7 @@ function disegnaAvanzamentoBase() {
     ${REPARTI.map(r => `<th class="rep-av rep-av-${r[0]}" style="text-align:center">${r[1]}</th>`).join('')}<th>Stato</th><th>Note</th></tr></thead>
     <tbody>${L.map((q, i) => `<tr data-id="${q.id}">
       <td${numChiusa(q)}><a href="#" onclick="apriDettaglio(${q.id});return false"><b>${esc(q.numero)}</b></a></td><td>${esc(q.codice_articolo || '')}</td><td class="av-descr">${esc(q.descrizione || '')}</td>
-      <td>${dIt(q.data_elab)}</td><td>${esc(q.richiedente || '')}</td><td class="n">${fmtN(q.n_righe)}</td><td class="n">${fmtN(q.pz)}</td>
+      <td>${dIt(q.data_elab)}</td><td class="av-ric">${esc(q.richiedente || '')}</td><td class="n">${fmtN(q.n_righe)}</td><td class="n">${fmtN(q.pz)}</td>
       ${REPARTI.map(r => `<td class="rep-av rep-av-${r[0]}" style="text-align:center">${cellaRep(q, i, r[0])}</td>`).join('')}
       <td>${isMag() ? `<button class="btn picc" onclick="toggleChiusa(${i})">${q.stato === 'Chiusa' ? '<span class="badge b-chiusa">Chiusa</span>' : '<span class="badge b-corso">Aperta</span>'}</button>`
         : (q.stato === 'Chiusa' ? '<span class="badge b-chiusa">Chiusa</span>' : '<span class="badge b-corso">Aperta</span>')}</td>
@@ -3336,6 +3340,12 @@ function modificaNote(i) {
   modale(`Note · N° ${esc(q.numero)}`, `<textarea id="m-note" rows="3">${esc(q.note || '')}</textarea>`,
     `<button class="btn" onclick="chiudiModale()">Annulla</button><button class="btn prim" onclick="aggiornaRich(${i},{note:$('#m-note').value});chiudiModale()">Salva</button>`);
 }
+// richiedenti di un gruppo di righe: uno per scheda (il suo «Richiedente (Avanzamento)» o il nome in maiuscolo), senza doppioni
+function richiedentiDi(righe) {
+  const out = [];
+  for (const r of righe || []) { const s = (S.ana.schede || []).find(x => x.nome === r.scheda), v = s ? (s.richiedente || s.nome.toUpperCase()) : String(r.scheda || '').toUpperCase(); if (v && !out.includes(v)) out.push(v); }
+  return out.join(' · ');
+}
 function campiRichiesta(q = {}) {
   const acc = q.tipo === 'accessori';
   return `<div class="griglia">
@@ -3343,7 +3353,7 @@ function campiRichiesta(q = {}) {
     <label class="campo">N° richiesta<input id="q-num" value="${esc(q.numero ?? (acc ? S.prossimoAcc : S.prossimo))}"></label>
     <label class="campo">Codice articolo<input id="q-art" list="dl-articoli" value="${esc(q.codice_articolo || '')}"></label>
     <label class="campo">Data elaborazione<input type="date" id="q-data" value="${esc(q.data_elab || oggi())}"></label>
-    <label class="campo">Richiedente<input id="q-rich" value="${esc(q.richiedente || '')}"></label>
+    <label class="campo">Richiedente <span class="sub" style="font-weight:400">· automatico</span><input id="q-rich" readonly tabindex="-1" class="ric-auto" title="Automatico: il richiedente di ogni scheda delle righe della richiesta (si imposta in Profili)" value="${esc(q.richiedente || '')}"></label>
     ${acc ? `<label class="campo">Data assemblaggio<input type="date" id="q-cons" value="${esc(q.data_consegna || '')}"></label>` : REPARTI.map(([k, t, fl]) => `<label class="campo">Entrata ${t}<input type="date" id="q-e_${k}" value="${esc(q['e_' + k] || '')}">
       ${fl ? `<span style="display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" id="q-f_${k}" style="width:auto" ${q['f_' + k] ? 'checked' : ''}> Flag</span>` : ''}</label>`).join('')}
     <label class="campo">Stato<select id="q-stato"><option value="">Aperta</option><option ${q.stato === 'Chiusa' ? 'selected' : ''}>Chiusa</option></select></label>
@@ -3966,6 +3976,23 @@ function disegnaModulo() {
   $('#mo-mat').innerHTML = (m ? m.materiali : []).map(x => `<div class="mod-mat-riga" title="${esc(x.codice_materiale + ' · ' + (x.descr_materiale || ''))}"><span class="mod-barra"></span><b>${esc(x.codice_materiale)}</b><span>${esc(x.descr_materiale || '')}</span></div>`).join('')
     || (m ? '<div class="mod-vuoto">Nessun materiale segnato con # nella distinta base</div>' : '');
 }
+// Modulo in stampa: se i componenti (o i materiali) sono tanti, la tabella si rimpicciolisce finché entra nel suo riquadro,
+// qualunque siano i margini scelti nella finestra di stampa (il controllo avviene quando il browser prepara la stampa)
+function adattaModuloStampa(stampa) {
+  for (const [pan, sel] of [['#mo-tab', '.mod-tabella'], ['#mo-mat', null]]) {
+    const p = $(pan), el = p && (sel ? p.querySelector(sel) : p); if (!el) continue;
+    el.style.zoom = '';
+    if (!stampa) continue;
+    const box = sel ? p : p.closest('.mod-pan'), disp = box.clientHeight - (sel ? 16 : (p.offsetTop - box.offsetTop) + 8);
+    const alta = () => el.getBoundingClientRect().height; // altezza vera, già rimpicciolita (offsetHeight non conta lo zoom)
+    if (disp <= 40 || alta() <= disp) continue;
+    let lo = 0.35, hi = 1; // la scala più grande con cui entra (rimpicciolendo, i nomi lunghi vanno meno a capo: si cerca per tentativi)
+    for (let k = 0; k < 8; k++) { const z = (lo + hi) / 2; el.style.zoom = String(z); if (alta() <= disp) lo = z; else hi = z; }
+    el.style.zoom = String(Math.floor(lo * 100) / 100);
+  }
+}
+try { const mq = window.matchMedia('print'), f = e => { if ($('#mod-tela')) adattaModuloStampa(e.matches); }; mq.addEventListener ? mq.addEventListener('change', f) : mq.addListener(f); } catch (e) {}
+window.addEventListener('afterprint', () => { if ($('#mod-tela')) adattaModuloStampa(false); });
 // sfondo del modulo: lo carica una volta l'amministratore
 function applicaSfondo() { const t = $('#mod-tela'); if (t) t.style.setProperty('--mod-sfondo', S.sfondo ? `url("${S.sfondo}")` : 'none'); }
 async function caricaSfondoServer() {
