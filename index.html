@@ -5830,6 +5830,9 @@ async function analizzaImport() {
       <div class="tabwrap" style="max-width:560px"><table><thead><tr><th><input type="checkbox" checked onchange="$$('.im-sel').forEach(c=>c.checked=this.checked)"></th><th>Tabella</th><th class="n">Record</th></tr></thead>
       <tbody>${Object.keys(T).map(k => `<tr><td><input type="checkbox" class="im-sel" value="${k}" checked></td><td>${nomi[k] || k}</td><td class="n">${fmtN(T[k].length)}</td></tr>`).join('')}</tbody></table></div>
       ${avvisi.length ? `<p class="sub">⚠ ${avvisi.map(esc).join('<br>⚠ ')}</p>` : ''}
+      ${T.richieste ? `<div class="card" id="im-modo-rich" style="margin:12px 0 0;padding:10px 12px;background:var(--grigio-chiaro)"><b>Avanzamento richieste: come importarlo?</b>
+        <label style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;font-weight:400"><input type="radio" name="im-rich" value="unisci" checked style="width:auto;margin-top:3px"><span><b>Unisci</b> (consigliato): le richieste fatte in app e le loro modifiche restano; si aggiungono le richieste nuove del file e, per quelle che ci sono già, si riempiono solo i campi ancora vuoti.</span></label>
+        <label style="display:flex;gap:8px;align-items:flex-start;margin-top:6px;font-weight:400"><input type="radio" name="im-rich" value="sostituisci" style="width:auto;margin-top:3px"><span><b>Sostituisci tutto</b>: l'Avanzamento diventa uguale al file. Le richieste create in app e le modifiche fatte in app si perdono.</span></label></div>` : ''}
       <div class="riga-flex" style="margin-top:12px"><button class="btn prim" id="im-go" onclick="eseguiImport()">Importa le tabelle selezionate</button></div>
       <div class="progress" style="margin-top:12px"><div id="im-bar"></div></div><div class="log" id="im-log" style="margin-top:10px;display:none"></div></div>`;
   } catch (e) { toast(e.message, 'err'); }
@@ -5842,13 +5845,17 @@ function mappaAvanzamento(rows) {
     e_rma: vData(r[col('L')]), f_rma: vBool(r[col('M')]), e_assemblaggio: vData(r[col('N')]), stato: vTxt(r[col('O')]) === 'Chiusa' ? 'Chiusa' : null, note: vTxt(r[col('P')]),
     creato_il: new Date().toISOString(), modificato_il: new Date().toISOString() }));
 }
+const imModoRich = () => { const r = document.querySelector('input[name="im-rich"]:checked'); return r ? r.value : 'unisci'; }; // Avanzamento: unisci (default) o sostituisci
 async function eseguiImport() {
   const sel = $$('.im-sel').filter(c => c.checked).map(c => c.value);
   if (!sel.length) return toast('Seleziona almeno una tabella', 'err');
   let avviso = '';
   try { const c = await api('/api/admin/conteggi'); if (c.righe_app && sel.includes('righe')) avviso = `\n\nLe ${fmtN(c.righe_app)} righe inserite dall'app RESTANO: si sostituiscono solo le righe importate dal foglio.`;
-    if (c.richieste && sel.includes('richieste')) avviso += `\n\nL'avanzamento attuale (${fmtN(c.richieste)} richieste) verrà sostituito da quello del file.`; } catch (e) {}
-  if (!confirm(`Le tabelle selezionate (${sel.length}) verranno svuotate e ricaricate dai file. Continuare?${avviso}`)) return;
+    if (c.richieste && sel.includes('richieste')) avviso += imModoRich() === 'unisci'
+      ? `\n\nAvanzamento: UNISCI. Le ${fmtN(c.richieste)} richieste attuali restano con le modifiche fatte in app: si aggiungono le richieste nuove del file e si riempiono solo i campi vuoti.`
+      : `\n\nAvanzamento: SOSTITUISCI TUTTO. L'avanzamento attuale (${fmtN(c.richieste)} richieste) verrà sostituito da quello del file: le richieste create in app si perdono.`; } catch (e) {}
+  const soloUnisci = sel.length === 1 && sel[0] === 'richieste' && imModoRich() === 'unisci';
+  if (!confirm(soloUnisci ? `Unire l'Avanzamento del file a quello dell'app? Niente viene cancellato.${avviso}` : `Le tabelle selezionate (${sel.length}) verranno svuotate e ricaricate dai file${sel.includes('richieste') && imModoRich() === 'unisci' ? ' (l\'Avanzamento invece si unisce)' : ''}. Continuare?${avviso}`)) return;
   const T = S.cache.imp, log = $('#im-log'); log.style.display = 'block'; log.textContent = '';
   const scrivi = s => { log.textContent += s + '\n'; log.scrollTop = log.scrollHeight; };
   const tot = sel.reduce((a, k) => a + Math.max(1, T[k].length), 0); let fatti = 0;
@@ -5857,18 +5864,23 @@ async function eseguiImport() {
     for (const k of sel) {
       const righe = T[k], BLOCCO = k === 'righe' ? 350 : 500;
       scrivi(`${k}: ${fmtN(righe.length)} record…`);
-      if (!righe.length) { await api('/api/admin/import/' + k, { method: 'POST', body: { righe: [], svuota: true } }); fatti++; continue; }
+      const unisci = k === 'richieste' && imModoRich() === 'unisci', esito = { inserite: 0, aggiornate: 0, invariate: 0 };
+      if (!righe.length) { if (!unisci) await api('/api/admin/import/' + k, { method: 'POST', body: { righe: [], svuota: true } }); fatti++; continue; }
       for (let i = 0; i < righe.length; i += BLOCCO) {
         const blocco = righe.slice(i, i + BLOCCO);
         let tent = 0;
         while (true) {
-          try { await api('/api/admin/import/' + k, { method: 'POST', body: { righe: blocco, svuota: i === 0 } }); break; }
+          try {
+            if (unisci) { const r = await api('/api/admin/import/richieste/unisci', { method: 'POST', body: { righe: blocco } }); for (const x in esito) esito[x] += r[x] || 0; } // niente si cancella
+            else await api('/api/admin/import/' + k, { method: 'POST', body: { righe: blocco, svuota: i === 0 } });
+            break;
+          }
           catch (e) { if (++tent >= 3) throw e; scrivi(`  nuovo tentativo (${e.message})`); await new Promise(r => setTimeout(r, 3000 * tent)); }
         }
         fatti += blocco.length;
         $('#im-bar').style.width = Math.round(fatti / tot * 100) + '%';
       }
-      scrivi(`  ✓ ${k} completata`);
+      scrivi(unisci ? `  ✓ avanzamento unito: ${fmtN(esito.inserite)} richieste nuove, ${fmtN(esito.aggiornate)} completate nei campi vuoti, ${fmtN(esito.invariate)} già a posto (le richieste fatte in app restano)` : `  ✓ ${k} completata`);
     }
     if (sel.some(k => ['componenti', 'distinta', 'items_bc', 'tdp'].includes(k))) {
       scrivi('Aggiorno materiali ed € dei componenti…'); await api('/api/admin/ricava-componenti', { method: 'POST', body: {} }); scrivi('  ✓ componenti aggiornati');
