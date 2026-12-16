@@ -102,7 +102,7 @@ td.xsel-ro{box-shadow:inset 0 0 0 2px #1a73e8!important;background-image:linear-
 #xsomma small{opacity:.7}
 .maniglia{position:absolute;width:9px;height:9px;background:#1a73e8;border:2px solid #fff;border-radius:2px;box-shadow:0 0 0 1px #1a73e8;cursor:crosshair;z-index:6}
 table{border-collapse:collapse;width:100%}
-th,td{padding:6px 8px;border-bottom:1px dotted #c9c9c9;text-align:center;vertical-align:middle;white-space:nowrap;font-family:"Montserrat",system-ui,sans-serif}
+th,td{padding:6px 8px;border-bottom:1px solid #e2e2e2;text-align:center;vertical-align:middle;white-space:nowrap;font-family:"Montserrat",system-ui,sans-serif}
 th{position:sticky;top:0;background:var(--ciano);font-size:13px;color:var(--testo);font-weight:500;font-style:italic;z-index:1;border-bottom:2px solid var(--ciano-bordo)}
 td.n,th.n{text-align:center}
 td input,td select,td textarea{text-align:center;text-align-last:center}
@@ -142,8 +142,8 @@ tfoot td{font-weight:700;background:var(--ciano);position:sticky;bottom:0}
 @media (prefers-reduced-motion:reduce){.fab{animation:none}}
 /* tabella come il foglio Google (stessi colori e formattazioni condizionali) */
 table.foglio{font-family:"Montserrat",sans-serif;font-size:14px}
-table.foglio th{background:var(--ciano);color:#000;font-style:italic;font-weight:400;font-size:14px;text-align:center;padding:9px 12px;border:1px dotted #d9a77f;border-bottom:2px solid var(--ciano-bordo)}
-table.foglio td{padding:8px 12px;height:38px;border:1px dotted #c6c6c6;color:#000}
+table.foglio th{background:var(--ciano);color:#000;font-style:italic;font-weight:400;font-size:14px;text-align:center;padding:9px 12px;border:1px solid #eabe99;border-bottom:2px solid var(--ciano-bordo)}
+table.foglio td{padding:8px 12px;height:38px;border:1px solid #dfdfdf;color:#000}
 /* foglio: tutti i valori e le intestazioni centrati (le frecce di ordinamento non spostano il titolo) */
 table.foglio:not(.tab-ce) th,table.foglio:not(.tab-ce) td{text-align:center}
 table.foglio:not(.tab-ce) th.ord{padding-left:30px;padding-right:30px}
@@ -414,7 +414,7 @@ body.con-pannello main{padding-bottom:52vh}
 .el-det-tab th.ord:hover{background:#f3f3f3}#el-lista .bolla-rep{font-size:15px!important;font-weight:700}#el-lista .bolla-sku{color:#433dff}#el-lista .bolla-desc{font-weight:500}
 
 /* avanzamento */
-.cella-rep{border:1px dashed var(--bordo);background:#fff;border-radius:7px;padding:3px 7px;cursor:pointer;min-width:66px;font-size:12px;text-align:center}
+.cella-rep{border:1px solid #e3e3e3;background:#fff;border-radius:7px;padding:3px 7px;cursor:pointer;min-width:66px;font-size:12px;text-align:center}
 .cella-rep.data{border-style:solid;border-color:var(--ciano-bordo);background:#fff6ef}
 .cella-rep.flag{border-color:var(--verde);background:var(--verde-chiaro);color:var(--verde)}
 .cella-rep.ro{cursor:default}
@@ -449,8 +449,12 @@ tr.cf-nascosta{display:none!important}
 #av-tab th,#av-tab td{padding-left:4px;padding-right:4px}
 #av-tab td.av-descr{white-space:normal;min-width:190px;max-width:260px;line-height:1.2} /* la descrizione va a capo invece di allargare il tabellone */
 #av-tab td.wrap{max-width:170px}
-#av-tab td.av-ric{white-space:normal;min-width:110px;max-width:190px;line-height:1.2} /* più richiedenti: vanno a capo */
-input.ric-auto{background:var(--grigio-chiaro)!important;color:#333;cursor:default}
+#av-tab td.av-ric{white-space:normal;min-width:11em;max-width:16em;line-height:1.25} /* più richiedenti: tutti, si va a capo tra un reparto e l'altro */
+#av-tab td.av-ric .ric-nome{white-space:nowrap;display:inline-block}
+/* Richiedente: automatico (i reparti delle righe), non si modifica: colonna grigia */
+#av-tab th.av-ric-h{background:#bdbdbd!important;color:#222!important;cursor:default}
+#av-tab td.av-ric{background:#e6e6e6!important;color:#333;cursor:default}
+input.ric-auto{background:#e6e6e6!important;color:#333;cursor:default;border-color:#bdbdbd!important}
 #av-tab .sel-prep{max-width:130px}
 #av-tab .cella-rep{min-width:52px}
 .pop.pop-filtro{width:290px;font-style:normal}
@@ -941,6 +945,20 @@ function toast(msg, tipo = '') {
   $('#toast').appendChild(el);
   setTimeout(() => el.remove(), tipo === 'err' ? 7000 : 3200);
 }
+// Letture già fatte, tenute in memoria (non sul disco): tornando in una sezione i dati sono subito pronti, senza aspettare il server.
+// Valgono solo finché la versione dei dati (righe/richieste) e quella delle anagrafiche non cambiano: chiunque salvi qualcosa
+// cambia la versione (controllata ogni 15 secondi) e da lì si rilegge dal server. Ogni salvataggio fatto da qui svuota tutto.
+const MEM_GET = new Map(); let memGen = 0, memTot = 0;
+const MEM_NO = /^\/api\/(versione|presenza|me|logo|sfondo|login|anagrafiche|sicurezza|admin\/)/;
+const MEM_DURATA = p => p.startsWith('/api/analytics') ? 60e3 : 300e3; // Analytics legge anche NEXUS: si tiene solo un minuto
+function memSvuota() { MEM_GET.clear(); memTot = 0; memGen++; }
+function memChiave(path, url) { return S.versione === undefined || S.versioneAna === undefined || MEM_NO.test(path) ? null : url + '#' + S.versione + '|' + S.versioneAna; }
+function memMetti(k, testo, path) {
+  if (!k || testo.length > 6e6) return;
+  if (MEM_GET.has(k)) memTot -= MEM_GET.get(k).testo.length;
+  MEM_GET.set(k, { testo, scade: Date.now() + MEM_DURATA(path) }); memTot += testo.length;
+  for (const [kk, x] of MEM_GET) { if (MEM_GET.size <= 40 && memTot <= 25e6) break; MEM_GET.delete(kk); memTot -= x.testo.length; } // le più vecchie escono
+}
 async function api(path, { method = 'GET', body, query, tentativo = 0 } = {}) {
   let url = API() + path;
   if (query) {
@@ -948,13 +966,18 @@ async function api(path, { method = 'GET', body, query, tentativo = 0 } = {}) {
     Object.entries(query).forEach(([k, v]) => { if (v !== undefined && v !== null && v !== '') p.set(k, v); });
     const s = p.toString(); if (s) url += '?' + s;
   }
+  const mk = method === 'GET' ? memChiave(path, url) : null, gen = memGen;
+  if (mk) { const x = MEM_GET.get(mk); if (x && x.scade > Date.now()) { MEM_GET.delete(mk); MEM_GET.set(mk, x); return JSON.parse(x.testo); } }
+  if (method !== 'GET' && path !== '/api/presenza') memSvuota(); // si sta salvando qualcosa: le letture tenute non valgono più
   let res;
   try {
     res = await fetch(url, { method, headers: { 'Content-Type': 'application/json', ...(S.token ? { Authorization: 'Bearer ' + S.token } : {}) }, body: body ? JSON.stringify(body) : undefined });
   } catch (e) { throw new Error('Server non raggiungibile. Controlla la connessione.'); }
   const nuovo = res.headers.get('X-Token'); if (nuovo && S.token) S.token = nuovo; // gettone rinnovato finché l'app è in uso
-  let data;
-  try { data = await res.json(); } catch (e) { data = { errore: 'Risposta non valida dal server (' + res.status + ')' }; }
+  let data, testo = '';
+  try { testo = await res.text(); data = JSON.parse(testo); } catch (e) { data = { errore: 'Risposta non valida dal server (' + res.status + ')' }; testo = ''; }
+  if (method !== 'GET' && path !== '/api/presenza') memSvuota(); // (anche a salvataggio finito: una lettura partita prima non va tenuta)
+  if (mk && res.ok && testo && gen === memGen) memMetti(mk, testo, path);
   if (res.status === 401 && S.token && path !== '/api/login') { esci(true); throw new Error(data.errore || 'Sessione scaduta'); }
   if (!res.ok) {
     let msg = data.errore || 'Errore ' + res.status;
@@ -1024,7 +1047,6 @@ function prepAnagrafiche(a) {
   $('#dl-operatori').innerHTML = a.operatori.map(o => `<option value="${esc(o)}">`).join('');
   $('#dl-motivazioni').innerHTML = a.motivazioni.map(m => `<option value="${esc(m[0])}">${esc(m[1] || '')}</option>`).join('');
   $('#dl-articoli').innerHTML = [...S.compPerPf.keys()].map(pf => `<option value="${esc(pf + ' — ' + (S.art.get(pf) || ''))}">`).join('');
-  $('#dl-componenti').innerHTML = [...S.compSet].map(k => `<option value="${esc(k)}">`).join('');
 }
 async function caricaAnagrafiche() { if (S.profilo && S.profilo.ruolo === 'it') return; prepAnagrafiche(await api('/api/anagrafiche')); } // IT: solo la Sicurezza
 // logo DiMar fisso; in testata piccolo a sinistra con la linea nera che arriva a fine foglio
@@ -1181,6 +1203,7 @@ async function entra() {
   } catch (e) { toast(e.message, 'err'); }
 }
 function esci(scaduta) {
+  memSvuota();
   if (S.token && scaduta !== true) api('/api/presenza', { method: 'POST', body: { esci: true } }).catch(() => {}); // sparisce subito dagli altri
   S.token = null; S.profilo = null; store.del('rlv_token');
   chiudiModale(); schermataLogin();
@@ -1289,6 +1312,7 @@ document.addEventListener('focusin', e => { if (S.anaVecchie && e.target.matches
 function avviaNovita() {
   if (S.tmNovita) return;
   S.tmNovita = setInterval(controllaNovita, SECONDI_NOVITA * 1000);
+  setTimeout(controllaNovita, 1500);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) controllaNovita(); }); // tornando sulla pagina controlla subito
   document.addEventListener('focusout', () => setTimeout(() => { if (S.novita) aggiornaDaAltri(); }, 400)); // finito di scrivere: l'aggiornamento in attesa parte subito
 }
@@ -3070,16 +3094,32 @@ function disegnaAvanzamento(evid, inizio) {
 // il tabellone entra tutto nella larghezza dello schermo: si rimpicciolisce quanto serve (mai sotto il 55%)
 function avAdatta() {
   const w = $('#av-tab .tabwrap'), t = w && w.querySelector('table'); if (!t) return;
+  // stessi dati, stessi filtri e stessa finestra di prima (es. tornando nella sezione): lo zoom è lo stesso, non serve misurare
+  // (misurare vuol dire impaginare la tabella intera due volte)
+  const tb = t.tBodies[0], firma = tb ? [window.innerWidth, document.body.className, !!$('#pannello'), tb.rows.length, tb.querySelectorAll('tr[hidden]').length, tb.textContent.length, t.tHead ? t.tHead.textContent : ''].join('|') : '';
+  if (firma && S.avAd && S.avAd.firma === firma) { t.style.zoom = S.avAd.z; return; }
   t.style.zoom = '';
   const dispo = w.clientWidth, serve = t.scrollWidth;
   if (serve > dispo + 1) t.style.zoom = String(Math.max(0.55, Math.floor(dispo / serve * 1000) / 1000));
+  S.avAd = { firma, z: t.style.zoom };
 }
 window.addEventListener('resize', () => { if (S.vista === 'avanzamento') { clearTimeout(avAdatta.t); avAdatta.t = setTimeout(avAdatta, 120); } });
 // --- Avanzamento: filtro su ogni colonna come in Excel (si spuntano i valori da vedere) ---
 const ICONA_FILTRO = '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M3 4h18l-7 8.5V19l-4 2v-8.5z"/></svg>';
 function avColonne() { // colonne filtrabili: [indice, nome dell'intestazione]
   const tr = $('#av-tab thead tr'); if (!tr) return [];
-  return [...tr.cells].map((th, c) => [c, (th.innerText || th.textContent).replace(/\s+/g, ' ').trim()]).filter(x => x[1]);
+  return [...tr.cells].map((th, c) => [c, nomeTh(th)]).filter(x => x[1]);
+}
+function nomeTh(th) { // come si legge l'intestazione (gli a capo diventano spazi), senza chiedere al browser di impaginare la tabella
+  if (th._nome === undefined) { const d = document.createElement('div'); d.innerHTML = th.innerHTML.replace(/<br\s*\/?>/gi, ' '); d.querySelectorAll('button,svg').forEach(x => x.remove()); th._nome = d.textContent.replace(/\s+/g, ' ').trim(); }
+  return th._nome;
+}
+// richiedenti di una richiesta (uno per reparto, separati da « · »): nella cella dell'Avanzamento, ognuno intero
+const ricLista = v => String(v || '').split(/\s+·\s+/).map(x => x.trim()).filter(Boolean);
+const ricCella = v => ricLista(v).map((x, i, a) => `<span class="ric-nome">${esc(x)}${i < a.length - 1 ? ' ·' : ''}</span>`).join(' ');
+function avValori(td) { // nel filtro la colonna Richiedente si filtra per reparto: una richiesta con più reparti esce sotto ognuno
+  if (td && td.classList.contains('av-ric')) { const l = ricLista(td.textContent.replace(/\s+/g, ' ')); return l.length ? l : ['']; }
+  return [avValore(td)];
 }
 function avValore(td) { // il valore come si vede nella cella
   if (!td) return '';
@@ -3090,7 +3130,7 @@ function avValore(td) { // il valore come si vede nella cella
 function avPassa(f, tr, cols, salta) {
   for (const [c, nome] of cols) {
     const x = nome !== salta && f.cf[nome]; if (!x) continue;
-    const v = avValore(tr.cells[c]); if (x.in ? !x.in.includes(v) : x.out.includes(v)) return false;
+    const vs = avValori(tr.cells[c]); if (x.in ? !vs.some(v => x.in.includes(v)) : vs.every(v => x.out.includes(v))) return false;
   }
   return true;
 }
@@ -3118,7 +3158,7 @@ function popFiltroAv(ev, c) {
   const p0 = $('#pop'); if (p0 && p0.dataset.col === String(c)) return chiudiPop(); // stesso pulsante: chiude
   const f = S.filtri.av, tab = $('#av-tab table'), cols = avColonne(), nome = (cols.find(x => x[0] === c) || [])[1]; if (!tab || !nome) return;
   const conta = new Map(); // valori della colonna tra le righe che passano gli altri filtri
-  for (const tr of tab.tBodies[0].rows) { if (!avPassa(f, tr, cols, nome)) continue; const v = avValore(tr.cells[c]); conta.set(v, (conta.get(v) || 0) + 1); }
+  for (const tr of tab.tBodies[0].rows) { if (!avPassa(f, tr, cols, nome)) continue; for (const v of avValori(tr.cells[c])) conta.set(v, (conta.get(v) || 0) + 1); }
   const x = f.cf[nome], sel = v => !x || (x.in ? x.in.includes(v) : !x.out.includes(v));
   const voci = [...conta.keys()].sort(avOrdina);
   chiudiPop();
@@ -3277,18 +3317,18 @@ function disegnaAvanzamentoBase() {
     : (q.stato === 'Chiusa' ? '<span class="badge b-chiusa">Chiusa</span>' : '<span class="badge b-corso">Aperta</span>');
   const note = (q, i) => isMag() ? `<span style="cursor:pointer" onclick="modificaNote(${i})">${esc(q.note || '') || '<span class="sub">+ nota</span>'}</span>` : esc(q.note || '');
   if (acc) { // accessori: N° «N a» e data di assemblaggio
-    $('#av-tab').innerHTML = `<div class="tabwrap tab-alta"><table><thead><tr><th>N°</th><th>Articolo</th><th>Descrizione</th><th>Elaborata</th><th>Richiedente</th><th class="n">Righe</th><th class="n">Pz</th>
+    $('#av-tab').innerHTML = `<div class="tabwrap tab-alta"><table><thead><tr><th>N°</th><th>Articolo</th><th>Descrizione</th><th>Elaborata</th><th class="av-ric-h" title="Automatico: i reparti che hanno inserito le righe (si imposta in Profili). Non si modifica">Richiedente</th><th class="n">Righe</th><th class="n">Pz</th>
       <th class="rep-av rep-av-assemblaggio" style="text-align:center">Data assemblaggio</th><th>Stato</th><th>Note</th></tr></thead>
       <tbody>${L.map((q, i) => `<tr data-id="${q.id}"><td${numChiusa(q)}><a href="#" onclick="apriDettaglio(${q.id});return false"><b>${esc(q.numero)}</b></a></td><td>${esc(q.codice_articolo || '')}</td><td class="av-descr">${esc(q.descrizione || '')}</td>
-        <td>${dIt(q.data_elab)}</td><td class="av-ric">${esc(q.richiedente || '')}</td><td class="n">${fmtN(q.n_righe)}</td><td class="n">${fmtN(q.pz)}</td>
+        <td>${dIt(q.data_elab)}</td><td class="av-ric" title="Automatico: non si modifica">${ricCella(q.richiedente)}</td><td class="n">${fmtN(q.n_righe)}</td><td class="n">${fmtN(q.pz)}</td>
         <td class="rep-av rep-av-assemblaggio" style="text-align:center">${cellaRep(q, i, 'consegna')}</td><td>${stato(q, i)}</td><td class="wrap">${note(q, i)}</td></tr>`).join('')}</tbody></table></div>`;
     return;
   }
-  $('#av-tab').innerHTML = `<div class="tabwrap tab-alta"><table><thead><tr><th>N°</th><th>Articolo</th><th>Descrizione</th><th>Elaborata</th><th>Richiedente</th><th class="n">Righe</th><th class="n">Pz</th>
+  $('#av-tab').innerHTML = `<div class="tabwrap tab-alta"><table><thead><tr><th>N°</th><th>Articolo</th><th>Descrizione</th><th>Elaborata</th><th class="av-ric-h" title="Automatico: i reparti che hanno inserito le righe (si imposta in Profili). Non si modifica">Richiedente</th><th class="n">Righe</th><th class="n">Pz</th>
     ${REPARTI.map(r => `<th class="rep-av rep-av-${r[0]}" style="text-align:center">${r[1]}</th>`).join('')}<th>Stato</th><th>Note</th></tr></thead>
     <tbody>${L.map((q, i) => `<tr data-id="${q.id}">
       <td${numChiusa(q)}><a href="#" onclick="apriDettaglio(${q.id});return false"><b>${esc(q.numero)}</b></a></td><td>${esc(q.codice_articolo || '')}</td><td class="av-descr">${esc(q.descrizione || '')}</td>
-      <td>${dIt(q.data_elab)}</td><td class="av-ric">${esc(q.richiedente || '')}</td><td class="n">${fmtN(q.n_righe)}</td><td class="n">${fmtN(q.pz)}</td>
+      <td>${dIt(q.data_elab)}</td><td class="av-ric" title="Automatico: non si modifica">${ricCella(q.richiedente)}</td><td class="n">${fmtN(q.n_righe)}</td><td class="n">${fmtN(q.pz)}</td>
       ${REPARTI.map(r => `<td class="rep-av rep-av-${r[0]}" style="text-align:center">${cellaRep(q, i, r[0])}</td>`).join('')}
       <td>${isMag() ? `<button class="btn picc" onclick="toggleChiusa(${i})">${q.stato === 'Chiusa' ? '<span class="badge b-chiusa">Chiusa</span>' : '<span class="badge b-corso">Aperta</span>'}</button>`
         : (q.stato === 'Chiusa' ? '<span class="badge b-chiusa">Chiusa</span>' : '<span class="badge b-corso">Aperta</span>')}</td>
@@ -3341,6 +3381,8 @@ function modificaNote(i) {
     `<button class="btn" onclick="chiudiModale()">Annulla</button><button class="btn prim" onclick="aggiornaRich(${i},{note:$('#m-note').value});chiudiModale()">Salva</button>`);
 }
 // richiedenti di un gruppo di righe: uno per scheda (il suo «Richiedente (Avanzamento)» o il nome in maiuscolo), senza doppioni
+// chi inserisce una richiesta senza righe: il suo «Richiedente (Avanzamento)» in Profili, altrimenti il nome in maiuscolo
+const mioRichiedente = () => { const p = S.profilo || {}; return String(p.richiedente || '').trim() || String(p.nome || '').trim().toUpperCase(); };
 function richiedentiDi(righe) {
   const out = [];
   for (const r of righe || []) { const s = (S.ana.schede || []).find(x => x.nome === r.scheda), v = s ? (s.richiedente || s.nome.toUpperCase()) : String(r.scheda || '').toUpperCase(); if (v && !out.includes(v)) out.push(v); }
@@ -3353,7 +3395,7 @@ function campiRichiesta(q = {}) {
     <label class="campo">N° richiesta<input id="q-num" value="${esc(q.numero ?? (acc ? S.prossimoAcc : S.prossimo))}"></label>
     <label class="campo">Codice articolo<input id="q-art" list="dl-articoli" value="${esc(q.codice_articolo || '')}"></label>
     <label class="campo">Data elaborazione<input type="date" id="q-data" value="${esc(q.data_elab || oggi())}"></label>
-    <label class="campo">Richiedente <span class="sub" style="font-weight:400">· automatico</span><input id="q-rich" readonly tabindex="-1" class="ric-auto" title="Automatico: il richiedente di ogni scheda delle righe della richiesta (si imposta in Profili)" value="${esc(q.richiedente || '')}"></label>
+    <label class="campo">Richiedente <span class="sub" style="font-weight:400">· automatico</span><input id="q-rich" readonly tabindex="-1" class="ric-auto" title="Automatico: il richiedente di ogni reparto delle righe della richiesta (si imposta in Profili). Senza righe: il reparto che la inserisce" value="${esc(q.richiedente || '')}"></label>
     ${acc ? `<label class="campo">Data assemblaggio<input type="date" id="q-cons" value="${esc(q.data_consegna || '')}"></label>` : REPARTI.map(([k, t, fl]) => `<label class="campo">Entrata ${t}<input type="date" id="q-e_${k}" value="${esc(q['e_' + k] || '')}">
       ${fl ? `<span style="display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" id="q-f_${k}" style="width:auto" ${q['f_' + k] ? 'checked' : ''}> Flag</span>` : ''}</label>`).join('')}
     <label class="campo">Stato<select id="q-stato"><option value="">Aperta</option><option ${q.stato === 'Chiusa' ? 'selected' : ''}>Chiusa</option></select></label>
@@ -3368,7 +3410,7 @@ function leggiCampiRichiesta() {
 }
 function nuovaRichiestaManuale() {
   const acc = isAcc();
-  modale(acc ? 'Nuova richiesta accessori senza righe' : 'Nuova richiesta senza righe', campiRichiesta({ richiedente: 'MAGAZZINO', tipo: acc ? 'accessori' : null }),
+  modale(acc ? 'Nuova richiesta accessori senza righe' : 'Nuova richiesta senza righe', campiRichiesta({ richiedente: mioRichiedente(), tipo: acc ? 'accessori' : null }),
     `<button class="btn" onclick="chiudiModale()">Annulla</button><button class="btn prim" onclick="salvaRichiestaManuale()">Crea</button>`);
 }
 async function salvaRichiestaManuale() {
