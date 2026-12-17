@@ -458,6 +458,7 @@ tr.cf-nascosta{display:none!important}
 #av-tab td.wrap{max-width:170px}
 #av-tab td.av-ric{white-space:normal;min-width:11em;max-width:16em;line-height:1.25} /* più richiedenti: tutti, si va a capo tra un reparto e l'altro */
 #av-tab td.av-ric .ric-nome{white-space:nowrap;display:inline-block}
+#av-tab td.av-ric .ric-sep{display:inline-block;width:2px;height:13px;background:#5f5f5f;border-radius:1px;margin:0 2px 0 7px;vertical-align:-2px;font-size:0;overflow:hidden} /* divisore ben visibile tra un richiedente e l'altro */
 /* Richiedente: automatico (i reparti delle righe), non si modifica: colonna grigia */
 #av-tab th.av-ric-h{background:#bdbdbd!important;color:#222!important;cursor:default}
 #av-tab td.av-ric{background:#e6e6e6!important;color:#333;cursor:default}
@@ -3158,7 +3159,7 @@ function nomeTh(th) { // come si legge l'intestazione (gli a capo diventano spaz
 }
 // richiedenti di una richiesta (uno per reparto, separati da « · »): nella cella dell'Avanzamento, ognuno intero
 const ricLista = v => String(v || '').split(/\s+·\s+/).map(x => x.trim()).filter(Boolean);
-const ricCella = v => ricLista(v).map((x, i, a) => `<span class="ric-nome">${esc(x)}${i < a.length - 1 ? ' ·' : ''}</span>`).join(' ');
+const ricCella = v => ricLista(v).map((x, i, a) => `<span class="ric-nome">${esc(x)}${i < a.length - 1 ? '<span class="ric-sep"> · </span>' : ''}</span>`).join(' '); // divisore: barretta scura (il « · » resta nel testo per cerca e filtri)
 function avValori(td) { // nel filtro la colonna Richiedente si filtra per reparto: una richiesta con più reparti esce sotto ognuno
   if (td && td.classList.contains('av-ric')) { const l = ricLista(td.textContent.replace(/\s+/g, ' ')); return l.length ? l : ['']; }
   return [avValore(td)];
