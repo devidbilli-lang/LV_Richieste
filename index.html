@@ -3068,7 +3068,8 @@ async function ricalcolaRichiedentiAv() { // Avanzamento › ↻ Richiedenti (am
     modale('Richiedenti ripresi dai Profili', `<p>Richieste con righe aggiornate: <b>${fmtN(r.con_righe)}</b><br>Richieste senza righe aggiornate: <b>${fmtN(r.senza_righe)}</b></p>`
       + lista('Valori senza un profilo corrispondente (restano come sono)', r.ignoti, x => `<tr><td>${esc(x.valore)}</td><td class="n">${fmtN(x.n)} richieste</td></tr>`)
       + lista('Reparti delle righe senza profilo (si mostra il nome del reparto)', r.reparti_senza_profilo, x => `<tr><td>${esc(x.scheda)}</td><td class="n">${fmtN(x.n)} richieste</td></tr>`)
-      + (r.ignoti.length || r.reparti_senza_profilo.length ? '<p class="sub">Per sistemarli: in Profili scrivi il Richiedente giusto o crea il profilo mancante, poi rifai ↻ Richiedenti.</p>' : ''),
+      + (r.ignoti.length || r.reparti_senza_profilo.length ? '<p class="sub">Per sistemarli: in Profili scrivi il Richiedente giusto o crea il profilo mancante, poi rifai ↻ Richiedenti.</p>' : '')
+      + ((r.trigger_errori || []).length ? `<p class="sub" style="color:#b00">Aggiornamento automatico nel database non attivo (l'Avanzamento li calcola comunque a ogni lettura): ${esc(r.trigger_errori.join(' | '))}</p>` : ''),
       '<button class="btn prim" onclick="chiudiModale()">Ok</button>');
     ricaricaVista();
   } catch (e) { toast(e.message, 'err'); }
