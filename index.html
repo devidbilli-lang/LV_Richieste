@@ -461,6 +461,9 @@ tr.cf-nascosta{display:none!important}
 /* Richiedente: automatico (i reparti delle righe), non si modifica: colonna grigia */
 #av-tab th.av-ric-h{background:#bdbdbd!important;color:#222!important;cursor:default}
 #av-tab td.av-ric{background:#e6e6e6!important;color:#333;cursor:default}
+.ric-box{display:flex;flex-wrap:wrap;gap:4px;align-items:center;min-height:35px;padding:4px 6px;border-radius:8px;background:#e6e6e6;border:1px solid #bdbdbd;cursor:default;color:#333}
+.ric-box .ric-chip{background:#f7f7f7;border:1px solid #cdcdcd;border-radius:10px;padding:2px 9px;font-size:12.5px;font-weight:700;color:#333;white-space:nowrap}
+.ric-box .ric-vuoto{color:#888;font-weight:500;font-size:12.5px;padding:0 4px}
 input.ric-auto{background:#e6e6e6!important;color:#333;cursor:default;border-color:#bdbdbd!important}
 #av-tab .sel-prep{max-width:130px}
 #av-tab .cella-rep{min-width:52px}
@@ -2994,7 +2997,7 @@ async function assegnaN(g) {
   if (sel.length > 300) return toast(`Hai selezionato ${fmtN(sel.length)} righe: massimo 300 per volta`, 'err');
   const sc = S.ana.schede.find(s => s.nome === sel[0].scheda);
   const sku = sel[0].sku || '';
-  S.cache.assegna = sel.map(r => r.id);
+  S.cache.assegna = sel.map(r => r.id); S.cache.assegnaRic = richiedentiDi(sel); S.cache.aperteRic = new Map();
   S.cache.aperte = new Set();
   const acc = S.cache.assegnaAcc = (S.filtri.elabora.tipo || '') === 'accessori'; // sezione Accessori: numerazione «N a» e data di assemblaggio
   modale(`Assegna N° ${acc ? 'accessori' : 'richiesta'} · ${fmtN(sel.length)} righe`, `
@@ -3004,7 +3007,7 @@ async function assegnaN(g) {
       <label class="campo">N° richiesta<input id="a-num" value="${esc(acc ? S.prossimoAcc : S.prossimo)}"></label>
       <label class="campo">Codice articolo<input id="a-art" value="${esc(sku)}"></label>
       <label class="campo">Data elaborazione<input type="date" id="a-data" value="${oggi()}"></label>
-      <label class="campo">Richiedente <span class="sub" style="font-weight:400">· automatico</span><input id="a-rich" readonly tabindex="-1" class="ric-auto" title="Automatico: il richiedente di ogni scheda delle righe (si imposta in Profili)" value="${esc(richiedentiDi(sel))}"></label>
+      <label class="campo">Richiedenti <span class="sub" style="font-weight:400">· automatico</span>${ricBox('a-rich', richiedentiDi(sel), 'Automatico: il richiedente di ogni reparto delle righe (si imposta in Profili). Aggiungendo a una richiesta aperta, anche quelli che ha già')}</label>
       ${acc ? `<label class="campo">Data assemblaggio<div class="riga-flex" style="flex-wrap:nowrap"><input type="date" id="a-cons"><button class="btn picc" type="button" onclick="$('#a-cons').value=oggi()">Oggi</button></div></label>`
         : `<label class="campo">Entrata taglio<div class="riga-flex" style="flex-wrap:nowrap"><input type="date" id="a-tag"><button class="btn picc" type="button" onclick="$('#a-tag').value=oggi()">Oggi</button></div></label>`}
       <label class="campo largo">Note<input id="a-note"></label>
@@ -3016,7 +3019,7 @@ async function assegnaN(g) {
     const r = await api('/api/richieste', { query: { stato: 'aperte', q: sku, tipo: acc ? 'accessori' : '', limit: 50 } });
     const tutte = r.richieste.filter(q => q.codice_articolo === sku);
     const aperte = tutte.slice(0, 6);
-    S.cache.aperte = new Set(tutte.map(q => q.numero));
+    S.cache.aperte = new Set(tutte.map(q => q.numero)); S.cache.aperteRic = new Map(tutte.map(q => [q.numero, q.richiedente || '']));
     const box = $('#a-aperte'); if (!box) return;
     box.innerHTML = aperte.length
       ? `Aggiungi a una richiesta ${acc ? 'accessori ' : ''}aperta per ${esc(sku)}: ` + aperte.map(q => `<button class="btn picc" type="button" data-n="${esc(q.numero)}" onclick="$('#a-num').value=this.dataset.n;aggiornaHintAssegna()" style="margin:2px">N° ${esc(q.numero)} · ${dCorta(q.data_elab)} · ${esc(q.richiedente || '')} · ${fmtN(q.n_righe)} righe</button>`).join('')
@@ -3028,6 +3031,8 @@ function aggiornaHintAssegna() {
   const esiste = S.cache.aperte && S.cache.aperte.has($('#a-num').value.trim());
   ['#a-art', '#a-data', '#a-rich', '#a-tag', '#a-cons', '#a-note'].forEach(id => { const el = $(id); if (el) el.disabled = esiste; });
   $('#a-ok').textContent = esiste ? 'Aggiungi alla richiesta' : 'Assegna';
+  // aggiungendo a una richiesta aperta: i suoi richiedenti più quelli delle righe scelte (tutti)
+  ricMetti('a-rich', esiste ? ricUnione((S.cache.aperteRic || new Map()).get($('#a-num').value.trim()), S.cache.assegnaRic) : S.cache.assegnaRic);
 }
 async function confermaAssegna(aggiungi) {
   const acc = !!S.cache.assegnaAcc;
@@ -3054,6 +3059,21 @@ async function confermaAssegna(aggiungi) {
    ===================================================================== */
 const REPARTI = [['taglio', 'Taglio', true], ['prep', 'Preparazione', true], ['ting', 'Tingitura', true], ['rma', 'RMA', true], ['assemblaggio', 'Assemblaggio', false]];
 const isAcc = () => S.filtri.av && S.filtri.av.tipo === 'accessori';
+async function ricalcolaRichiedentiAv() { // Avanzamento › ↻ Richiedenti (amministratore)
+  if (!confirm('Riprendere il Richiedente di tutte le richieste dai Profili?\n\n• Con righe: i reparti delle righe\n• Senza righe: il profilo che corrisponde al valore scritto')) return;
+  const b = $('#av-ric-ric'); if (b) { b.disabled = true; b.textContent = 'Ricalcolo…'; }
+  try {
+    const r = await api('/api/admin/richiedenti/ricalcola', { method: 'POST', body: {} });
+    const lista = (t, a, f) => a.length ? `<h3 style="margin-top:14px">${t}</h3><div class="tabwrap" style="max-height:220px"><table><tbody>${a.map(f).join('')}</tbody></table></div>` : '';
+    modale('Richiedenti ripresi dai Profili', `<p>Richieste con righe aggiornate: <b>${fmtN(r.con_righe)}</b><br>Richieste senza righe aggiornate: <b>${fmtN(r.senza_righe)}</b></p>`
+      + lista('Valori senza un profilo corrispondente (restano come sono)', r.ignoti, x => `<tr><td>${esc(x.valore)}</td><td class="n">${fmtN(x.n)} richieste</td></tr>`)
+      + lista('Reparti delle righe senza profilo (si mostra il nome del reparto)', r.reparti_senza_profilo, x => `<tr><td>${esc(x.scheda)}</td><td class="n">${fmtN(x.n)} richieste</td></tr>`)
+      + (r.ignoti.length || r.reparti_senza_profilo.length ? '<p class="sub">Per sistemarli: in Profili scrivi il Richiedente giusto o crea il profilo mancante, poi rifai ↻ Richiedenti.</p>' : ''),
+      '<button class="btn prim" onclick="chiudiModale()">Ok</button>');
+    ricaricaVista();
+  } catch (e) { toast(e.message, 'err'); }
+  finally { if (b) { b.disabled = false; b.textContent = '↻ Richiedenti'; } }
+}
 function vistaAvanzamento() {
   const f = S.filtri.av || (S.filtri.av = { tipo: '', stato: 'aperte', q: '', dal: '', al: '' });
   // filtri su una riga sola come in Inserimento dati: il foglio sale in alto
@@ -3063,11 +3083,13 @@ function vistaAvanzamento() {
       <div class="filtro-cerca"><input id="av-q" value="${esc(f.q)}" placeholder="Cerca…" title="N°, articolo, richiedente, note…" autocomplete="off"></div>
       <select id="av-stato" class="filtro-sel" title="Stato">${[['aperte', 'Aperte'], ['chiuse', 'Chiuse'], ['', 'Tutte']].map(([k, t]) => `<option value="${k}" ${f.stato === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <label class="av-date" title="Elaborate dal … al …">Elaborate dal<input type="date" id="av-dal" class="filtro-sel" value="${esc(f.dal)}">al<input type="date" id="av-al" class="filtro-sel" value="${esc(f.al)}"></label>
+      ${isAdmin() ? `<button class="btn no-print" id="av-ric-ric" title="Tutte le richieste riprendono il Richiedente dai Profili: quelle con righe dai reparti delle righe, quelle senza righe dal profilo che corrisponde al valore scritto">↻ Richiedenti</button>` : ''}
       <span class="sub" id="av-info"></span>
     </div>
     <div id="av-tab"><div class="vuoto">Caricamento…</div></div>`;
   $$('#av-tipo button').forEach(b => b.addEventListener('click', () => { if ((f.tipo || '') === b.dataset.t) return; f.tipo = b.dataset.t; f.cf = {}; vistaAvanzamento(); }));
   $$('#av-stato, #av-dal, #av-al').forEach(el => el.addEventListener('change', () => caricaAvanzamento({ inizio: true })));
+  if ($('#av-ric-ric')) $('#av-ric-ric').addEventListener('click', ricalcolaRichiedentiAv);
   let tq; $('#av-q').addEventListener('input', () => { clearTimeout(tq); tq = setTimeout(() => caricaAvanzamento({ inizio: true }), 400); });
   $('#av-q').addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(tq); caricaAvanzamento({ inizio: true }); } });
   if (isMag()) fabDb(f.tipo === 'accessori' ? 'Nuova richiesta accessori senza righe' : 'Nuova richiesta senza righe', nuovaRichiestaManuale);
@@ -3402,6 +3424,13 @@ function modificaNote(i) {
 // richiedenti di un gruppo di righe: uno per scheda (il suo «Richiedente (Avanzamento)» o il nome in maiuscolo), senza doppioni
 // chi inserisce una richiesta senza righe: il suo «Richiedente (Avanzamento)» in Profili, altrimenti il nome in maiuscolo
 const mioRichiedente = () => { const p = S.profilo || {}; return String(p.richiedente || '').trim() || String(p.nome || '').trim().toUpperCase(); };
+// tutti i richiedenti nel riquadro grigio (automatico, non si modifica); il valore resta anche in una casella nascosta
+function ricBox(id, valore, titolo) {
+  const l = ricLista(valore);
+  return `<div class="ric-box" id="${id}-box" title="${esc(titolo)}">${l.length ? l.map(x => `<span class="ric-chip">${esc(x)}</span>`).join('') : '<span class="ric-vuoto">—</span>'}</div><input type="hidden" id="${id}" value="${esc(valore || '')}">`;
+}
+function ricMetti(id, valore) { const i = $('#' + id), b = $('#' + id + '-box'); if (!i || !b) return; i.value = valore || ''; const l = ricLista(valore); b.innerHTML = l.length ? l.map(x => `<span class="ric-chip">${esc(x)}</span>`).join('') : '<span class="ric-vuoto">—</span>'; }
+const ricUnione = (...v) => [...new Set(v.flatMap(ricLista))].join(' · ');
 function richiedentiDi(righe) {
   const out = [];
   for (const r of righe || []) { const s = (S.ana.schede || []).find(x => x.nome === r.scheda), v = s ? (s.richiedente || s.nome.toUpperCase()) : String(r.scheda || '').toUpperCase(); if (v && !out.includes(v)) out.push(v); }
@@ -3414,7 +3443,7 @@ function campiRichiesta(q = {}) {
     <label class="campo">N° richiesta<input id="q-num" value="${esc(q.numero ?? (acc ? S.prossimoAcc : S.prossimo))}"></label>
     <label class="campo">Codice articolo<input id="q-art" list="dl-articoli" value="${esc(q.codice_articolo || '')}"></label>
     <label class="campo">Data elaborazione<input type="date" id="q-data" value="${esc(q.data_elab || oggi())}"></label>
-    <label class="campo">Richiedente <span class="sub" style="font-weight:400">· automatico</span><input id="q-rich" readonly tabindex="-1" class="ric-auto" title="Automatico: il richiedente di ogni reparto delle righe della richiesta (si imposta in Profili). Senza righe: il reparto che la inserisce" value="${esc(q.richiedente || '')}"></label>
+    <label class="campo">Richiedenti <span class="sub" style="font-weight:400">· automatico</span>${ricBox('q-rich', q.richiedente || '', 'Automatico: il richiedente di ogni reparto delle righe della richiesta (si imposta in Profili). Senza righe: il reparto che la inserisce')}</label>
     ${acc ? `<label class="campo">Data assemblaggio<input type="date" id="q-cons" value="${esc(q.data_consegna || '')}"></label>` : REPARTI.map(([k, t, fl]) => `<label class="campo">Entrata ${t}<input type="date" id="q-e_${k}" value="${esc(q['e_' + k] || '')}">
       ${fl ? `<span style="display:flex;gap:6px;align-items:center;font-weight:500"><input type="checkbox" id="q-f_${k}" style="width:auto" ${q['f_' + k] ? 'checked' : ''}> Flag</span>` : ''}</label>`).join('')}
     <label class="campo">Stato<select id="q-stato"><option value="">Aperta</option><option ${q.stato === 'Chiusa' ? 'selected' : ''}>Chiusa</option></select></label>
