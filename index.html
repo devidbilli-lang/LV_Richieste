@@ -1418,7 +1418,10 @@ function classeCella(k, r) {
 }
 const classeTh = k => k === 'descrizione' || k === 'sku' || k === 'stagione' ? 'h-desc' : k === 'pz_ko' ? 'h-pz' : k === 'numero' || k === 'stato_elab' ? 'h-num' : '';
 function schedaFoglio() { return isMag() ? (S.filtri.righe && S.filtri.righe.scheda) || '' : S.profilo.nome; }
-function colonneFoglio() { return (isMag() && !S.filtri.righe.scheda) ? [['scheda', 'Reparto'], ...COL_FOGLIO] : COL_FOGLIO; } // Scheda prima di Codice Richiesta
+function colonneFoglio() {
+  const base = (isMag() && !S.filtri.righe.scheda) ? [['scheda', 'Reparto'], ...COL_FOGLIO] : COL_FOGLIO;
+  return schedaTaglio(schedaFoglio()) ? base.map(c => NOMI_TAGLIO[c[0]] ? [c[0], NOMI_TAGLIO[c[0]], ...c.slice(2)] : c) : base; // Taglio: Chi Taglia, Chi Scarica
+} // Scheda prima di Codice Richiesta
 const PERIODI = [['oggi', 'Oggi'], ['7', '7 gg'], ['30', '30 gg'], ['tutto', 'Tutto']];
 // numero settimana come WEEKNUM del foglio Google: la settimana inizia la domenica e la 1 è quella del 1° gennaio
 function settimanaDi(iso) { const g = new Date(iso + 'T12:00:00'), j1 = new Date(g.getFullYear(), 0, 1, 12); return Math.floor((Math.round((g - j1) / 864e5) + j1.getDay()) / 7) + 1; }
@@ -1642,25 +1645,25 @@ async function ceSalva() {
   let v = String(el.value ?? '').trim();
   if (v === String(c.vecchio ?? '').trim()) return ceChiudi();
   if (k === 'pz_ko' && !(Number(v) > 0 && Number.isInteger(Number(v)))) { toast('Pz KO: un numero intero maggiore di 0', 'err'); el.focus(); return; }
-  if (!v && !CE_FACOLTATIVI.includes(k)) { toast(`${CE_NOMI[k]} è obbligatorio`, 'err'); el.focus(); return; }
+  if (!v && !CE_FACOLTATIVI.includes(k)) { toast(`${nomeCampo(k, CE_NOMI[k], r && r.scheda)} è obbligatorio`, 'err'); el.focus(); return; }
   c.salva = true; el.disabled = true;
   try {
     await api('/api/righe/' + r.id, { method: 'PUT', body: { [k]: k === 'pz_ko' ? Number(v) : v } });
-    segnaStoria({ tipo: 'riga', id: r.id, prima: { [k]: c.vecchio ?? '' }, cosa: CE_NOMI[k] });
+    segnaStoria({ tipo: 'riga', id: r.id, prima: { [k]: c.vecchio ?? '' }, cosa: nomeCampo(k, CE_NOMI[k], r && r.scheda) });
     CE = null; S.tornaRiga = r.id; S.zeroCheck = { dopo: Infinity, ids: [r.id], t: Date.now() };
-    toast(`${CE_NOMI[k]} salvato`, 'ok'); ricaricaVista();
+    toast(`${nomeCampo(k, CE_NOMI[k], r && r.scheda)} salvato`, 'ok'); ricaricaVista();
   } catch (e) { c.salva = false; el.disabled = false; el.focus(); toast(e.message, 'err'); }
 }
 async function svuotaCella(td) { // Canc su una cella scelta con un clic: si svuota solo quella (i campi obbligatori si cambiano col doppio clic)
   const tr = td.closest('tr[data-rid]'), r = tr && S.cache.righe.find(x => x.id === Number(tr.dataset.rid)), k = td.dataset.k;
   if (r && puoModificare(r) && cellaGrigia(k)) return toast('Cella grigia: si compila da sola, non si cancella', 'err');
   if (!ceModificabile(r, k)) return;
-  if (!CE_FACOLTATIVI.includes(k)) return toast(`${CE_NOMI[k]} è obbligatorio: doppio clic sulla cella per cambiarlo`, 'err');
+  if (!CE_FACOLTATIVI.includes(k)) return toast(`${nomeCampo(k, CE_NOMI[k], r && r.scheda)} è obbligatorio: doppio clic sulla cella per cambiarlo`, 'err');
   if (!String(r[k] ?? '').trim()) return;
   try {
     await api('/api/righe/' + r.id, { method: 'PUT', body: { [k]: '' } });
-    segnaStoria({ tipo: 'riga', id: r.id, prima: { [k]: r[k] }, cosa: CE_NOMI[k] }); S.tornaRiga = r.id;
-    toast(`${CE_NOMI[k]} svuotato · ↶ per tornare indietro`, 'ok'); ricaricaVista();
+    segnaStoria({ tipo: 'riga', id: r.id, prima: { [k]: r[k] }, cosa: nomeCampo(k, CE_NOMI[k], r && r.scheda) }); S.tornaRiga = r.id;
+    toast(`${nomeCampo(k, CE_NOMI[k], r && r.scheda)} svuotato · ↶ per tornare indietro`, 'ok'); ricaricaVista();
   } catch (e) { toast(e.message, 'err'); }
 }
 // passaggi precedenti (al massimo 50): { tipo: 'riga', id, prima } oppure { tipo: 'nuove', stato }
@@ -1779,12 +1782,20 @@ function compNuova(n) { return (S.compPerPf.get(n.sku) || []).find(c => c.chiave
 function pseudoRiga(n) { const c = compNuova(n); return { ...n, tm: c ? c.tm : null, stato_calc: n.stato_elab === 'Non Richiedere' ? 'Non richiedere' : 'Da elaborare' }; }
 const REPARTI_ESTERNI = ['4m', 'dsg', 'giovannini', 'mazzei', 'flacca']; // fuori dall'operatore obbligatorio (anche Giuseppe Mazzei e Angelo Flacca: basta il cognome nel nome del profilo)
 const repartoEsterno = nome => { const nm = String(nome || '').trim().toLowerCase(); return REPARTI_ESTERNI.some(x => nm === x || nm.split(/\s+/).includes(x)); };
+// Foglio del Taglio (Profili › Totale minuti «Taglio · registro scarto»): le due caselle dei nomi sono Chi Taglia (al posto di Team leader)
+// e Chi Scarica (al posto di Operatore); Chi Scarica è obbligatorio quando la motivazione ha responsabilità Taglio
+const profiloScheda = nome => ((S.ana && S.ana.schede) || []).find(x => x.nome === nome) || (S.profilo && S.profilo.nome === nome ? S.profilo : null);
+const schedaTaglio = nome => { const p = profiloScheda(nome); return !!p && p.regola_minuti === 'taglio'; };
+const NOMI_TAGLIO = { team_leader: 'Chi Taglia', operatore: 'Chi Scarica' };
+const nomeCampo = (k, base, scheda) => schedaTaglio(scheda) && NOMI_TAGLIO[k] ? NOMI_TAGLIO[k] : base;
+const nomeMin = (k, scheda) => nomeCampo(k, k === 'operatore' ? 'operatore' : 'team leader', scheda).toLowerCase();
 // area di un reparto: preparazioni, Tingitura e RMA come in Responsabilità (regola chiusura del profilo); le linee sono Assemblaggio
 function areaReparto(nome) {
   const p = ((S.ana && S.ana.schede) || []).find(x => x.nome === nome) || (S.profilo && S.profilo.nome === nome ? S.profilo : null);
   if (!p) return '';
   const nm = String(p.nome || '').trim();
   if (repartoEsterno(nm)) return ''; // reparti esterni (e Mazzei, Flacca): operatore mai obbligatorio
+  if (p.regola_minuti === 'taglio') return 'Taglio'; // foglio del Taglio: Chi Scarica obbligatorio se la responsabilità è Taglio
   if (/^rma$/i.test(nm)) return 'RMA';
   if (/tingitura/i.test(nm)) return 'Tingitura';
   return ({ preparazione: 'Preparazione', tingitura: 'Tingitura', rma: 'RMA' })[p.chiusura] || 'Assemblaggio';
@@ -2133,10 +2144,10 @@ function campiMassa() {
     ['data', 'Data', `<input type="date" data-mm="data" max="${giorniFa(-7)}">`],
     ['bollettino', 'Bollettino', '<input data-mm="bollettino">'],
     ['conceria', 'Conceria', `<select data-mm="conceria">${opzioni(S.ana.concerie, '')}</select>`],
-    ['team_leader', 'Team leader', '<input data-mm="team_leader" data-lista="dl-operatori" autocomplete="off" placeholder="Cerca team leader…">'],
+    ['team_leader', nomeCampo('team_leader', 'Team leader', schedaFoglio()), `<input data-mm="team_leader" data-lista="dl-operatori" autocomplete="off" placeholder="Cerca ${nomeMin('team_leader', schedaFoglio())}…">`],
     ['pz_ko', 'Pz KO', '<input data-mm="pz_ko" type="number" min="1" step="1">'],
     ['motivazione', 'Motivazione', '<input data-mm="motivazione" id="mm-mot" data-lista="dl-motivazioni" autocomplete="off" placeholder="Cerca motivazione…">'],
-    ['operatore', 'Operatore', '<input data-mm="operatore" data-lista="dl-operatori" autocomplete="off" placeholder="Cerca operatore…">'],
+    ['operatore', nomeCampo('operatore', 'Operatore', schedaFoglio()), `<input data-mm="operatore" data-lista="dl-operatori" autocomplete="off" placeholder="Cerca ${nomeMin('operatore', schedaFoglio())}…">`],
     ['materiale', 'Materiale richiesto', `<select data-mm="materiale">${opzioni(S.ana.materiali, '')}</select>`],
     ['note', 'Note', '<input data-mm="note">'],
     ...(isMag() ? [['stato_elab', 'Stato elaborazione', '<select data-mm="stato_elab"><option>Si</option><option>Non Richiedere</option></select>']] : []),
@@ -2159,13 +2170,13 @@ async function applicaModificaSel() {
   if ('data' in body && !body.data) err.push('data');
   if ('pz_ko' in body && !(Number(body.pz_ko) > 0)) err.push('Pz KO');
   if ('motivazione' in body && !S.mot.has(body.motivazione)) err.push(body.motivazione ? 'motivazione non in elenco' : 'motivazione');
-  if (body.operatore && !S.opSet.has(body.operatore)) err.push('operatore non in elenco');
-  if (body.team_leader && !S.opSet.has(body.team_leader)) err.push('team leader non in elenco');
+  if (body.operatore && !S.opSet.has(body.operatore)) err.push(nomeMin('operatore', schedaFoglio()) + ' non in elenco');
+  if (body.team_leader && !S.opSet.has(body.team_leader)) err.push(nomeMin('team_leader', schedaFoglio()) + ' non in elenco');
   if (err.length) return toast('Controlla: ' + err.join(', '), 'err');
   const salvate = (S.cache.righe || []).filter(r => s.r.has(r.id)), nuove = S.nuove.filter(x => s.n.has(x));
   if ('motivazione' in body || 'operatore' in body) { // operatore obbligatorio se il difetto è dell'area del reparto
     const senza = [...salvate.map(r => ({ ...r, ...body })), ...nuove.map(x => ({ ...x, ...body, scheda: S.nuoveScheda }))].filter(x => !String(x.operatore || '').trim() && opObbligatorio(x.motivazione, x.scheda)).length;
-    if (senza) return toast(`${senza === 1 ? '1 riga ha' : senza + ' righe hanno'} un difetto dell'area del proprio reparto: indica anche l'operatore`, 'err');
+    if (senza) return toast(`${senza === 1 ? '1 riga ha' : senza + ' righe hanno'} un difetto dell'area del proprio reparto: indica anche ${schedaTaglio(schedaFoglio()) ? 'Chi Scarica' : "l'operatore"}`, 'err');
   }
   const b = $('#mm-ok'); if (b) { b.disabled = true; b.textContent = 'Salvo…'; }
   nuove.forEach(x => Object.assign(x, body)); if (nuove.length) salvaNuoveLocale();
@@ -2683,7 +2694,7 @@ function formRiga(r, pre) {
       <label class="fr-c s2">${et('Data', 1)}<input type="date" id="e-data" value="${esc(d.data || '')}" max="${giorniFa(-7)}" ${ro}></label>
       <label class="fr-c s3">${et('Bollettino')}<input id="e-boll" value="${esc(d.bollettino || '')}" ${ro}></label>
       <label class="fr-c s3">${et('Conceria')}<select id="e-conc" ${dis}>${opzioni(S.ana.concerie, d.conceria)}</select></label>
-      <label class="fr-c s4">${et('Team leader')}<input id="e-tl" data-lista="dl-operatori" autocomplete="off" value="${esc(d.team_leader || '')}" placeholder="Cerca team leader…" ${ro}></label>`)}
+      <label class="fr-c s4">${et(nomeCampo('team_leader', 'Team leader', scheda))}<input id="e-tl" data-lista="dl-operatori" autocomplete="off" value="${esc(d.team_leader || '')}" placeholder="Cerca ${nomeMin('team_leader', scheda)}…" ${ro}></label>`)}
     ${sez('Articolo', `
       <label class="fr-c s6">${et('Codice articolo', 1)}<input id="e-art" list="dl-articoli" value="${esc(pf ? pf + ' — ' + (S.art.get(pf) || '') : '')}" placeholder="Codice PF o descrizione…" autocomplete="off" ${ro}></label>
       
@@ -2691,7 +2702,7 @@ function formRiga(r, pre) {
     ${sez('Difetto', `
       <label class="fr-c s2">${et('Pz KO', 1)}<input type="number" min="0" step="1" id="e-pz" value="${esc(d.pz_ko ?? '')}" ${ro}></label>
       <label class="fr-c s5">${et('Motivazione', 1)}<input id="e-mot" data-lista="dl-motivazioni" autocomplete="off" value="${esc(d.motivazione || '')}" placeholder="Cerca motivazione…" ${ro}></label>
-      <label class="fr-c s3"><span class="fr-et">Operatore<b class="stella-op obbl" hidden>*</b></span><input id="e-op" data-lista="dl-operatori" autocomplete="off" value="${esc(d.operatore || '')}" placeholder="Cerca operatore…" ${ro}></label>
+      <label class="fr-c s3"><span class="fr-et">${nomeCampo('operatore', 'Operatore', scheda)}<b class="stella-op obbl" hidden>*</b></span><input id="e-op" data-lista="dl-operatori" autocomplete="off" value="${esc(d.operatore || '')}" placeholder="Cerca ${nomeMin('operatore', scheda)}…" ${ro}></label>
       <label class="fr-c s2">${et('Materiale richiesto')}<select id="e-mat" ${dis}>${opzioni(S.ana.materiali, d.materiale)}</select></label>`)}
     ${sez('Note', `
       <label class="fr-c ${isMag() ? (nuova ? 's10' : 's8') : 's12'}">${et('Note')}<input id="e-note" value="${esc(d.note || '')}" placeholder="Annotazioni sulla riga…" ${ro}></label>
@@ -2750,9 +2761,10 @@ function validaForm(b) {
   if (!S.compSet.has(b.componente) && !(b.componente && $('#e-comp option:checked') && /non in anagrafica/.test($('#e-comp option:checked').textContent))) { err.push('componente'); segna(S.compPerPf.has(codiceDaArt($('#e-art').value)) ? '#e-comp' : '#e-art'); }
   if (!(Number(b.pz_ko) > 0)) { err.push('pz KO'); segna('#e-pz'); }
   if (!S.mot.has(b.motivazione)) { err.push(b.motivazione ? 'motivazione non in elenco' : 'motivazione'); segna('#e-mot'); }
-  if (b.operatore && !S.opSet.has(b.operatore)) { err.push('operatore non in elenco'); segna('#e-op'); }
-  else if (!b.operatore && !$('#e-op').readOnly && !$('#e-op').disabled && S.form && opObbligatorio(b.motivazione, S.form.base.scheda)) { err.push('operatore (il difetto è del reparto stesso)'); segna('#e-op'); }
-  if (b.team_leader && !S.opSet.has(b.team_leader)) { err.push('team leader non in elenco'); segna('#e-tl'); }
+  const scF = S.form && S.form.base ? S.form.base.scheda : S.cache.formScheda;
+  if (b.operatore && !S.opSet.has(b.operatore)) { err.push(nomeMin('operatore', scF) + ' non in elenco'); segna('#e-op'); }
+  else if (!b.operatore && !$('#e-op').readOnly && !$('#e-op').disabled && S.form && opObbligatorio(b.motivazione, S.form.base.scheda)) { err.push(nomeMin('operatore', scF) + ' (il difetto è del reparto stesso)'); segna('#e-op'); }
+  if (b.team_leader && !S.opSet.has(b.team_leader)) { err.push(nomeMin('team_leader', scF) + ' non in elenco'); segna('#e-tl'); }
   return err;
 }
 async function salvaForm(id, altra) {
@@ -2809,8 +2821,8 @@ async function esportaRighe() {
       tutte = tutte.concat(r.righe); tot = r.totali.n; offset += r.righe.length; if (!r.righe.length) break;
     }
     const cols = [['stato_calc', 'Stato'], ['scheda', 'Scheda'], ['numero', 'N° richiesta'], ['stato_elab', 'Stato elaborazione'], ['data', 'Data'], ['bollettino', 'Bollettino'],
-      ['conceria', 'Conceria'], ['team_leader', 'Team leader'], ['componente', 'Componente'], ['sku', 'SKU'], ['descrizione', 'Descrizione'], ['codice_materiale', 'Codice materiale'],
-      ['pz_ko', 'Pz KO'], ['motivazione', 'Motivazione'], ['responsabilita', 'Responsabilità'], ['operatore', 'Operatore'], ['materiale', 'Materiale richiesto'], ['note', 'Note'],
+      ['conceria', 'Conceria'], ['team_leader', nomeCampo('team_leader', 'Team leader', schedaFoglio())], ['componente', 'Componente'], ['sku', 'SKU'], ['descrizione', 'Descrizione'], ['codice_materiale', 'Codice materiale'],
+      ['pz_ko', 'Pz KO'], ['motivazione', 'Motivazione'], ['responsabilita', 'Responsabilità'], ['operatore', nomeCampo('operatore', 'Operatore', schedaFoglio())], ['materiale', 'Materiale richiesto'], ['note', 'Note'],
       ['min_taglio', 'minuti TAGLIO'], ['min_prep', 'minuti PREPARAZIONE'], ['min_ting', 'minuti TINGITURA'], ['min_rma', 'minuti RMA'],
       ['n_pz', 'N°Pz'], ['totale_minuti', 'Totale minuti'], ['cns_area', 'CNS area'], ['prezzo', '€ materiale'], ['tdp', 'TDP'], ['altri_materiali', 'Altri materiali'],
       ['totale_eur', 'Totale €'], ['tm', 'TM'], ['macro_categoria', 'Macro categoria']];
