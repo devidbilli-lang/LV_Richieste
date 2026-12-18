@@ -896,9 +896,12 @@ body.tab-fissa #vista .tabwrap:not(.no-adatta){max-height:var(--h-tab,70vh)} /* 
 #an-corpo .tab-ce input:not([type=checkbox]),#an-corpo .tab-ce select{padding:2px 5px}
 #an-corpo td .icona{padding:0 5px;line-height:1.25}
 #an-corpo td .btn.picc{padding:1px 6px}
-.tab-ce tr.ce-piu td{background:#fafafa!important;color:#7a7a7a;font-style:italic;cursor:pointer;text-align:left;height:24px}
-.tab-ce tr.ce-piu td.ce-piu-segno{text-align:center;font-style:normal;font-weight:700;color:#555}
-.tab-ce tr.ce-piu:hover td{background:#dff0ff!important;color:#1a73e8}
+.tab-ce tr.ce-piu td{background:#e9fff3!important;color:#00a85a;font-weight:700;font-size:13px;cursor:pointer;text-align:left;height:34px;border-top:2px solid #61ffa9!important}
+.tab-ce tr.ce-piu td.ce-piu-segno{text-align:center;font-size:20px;color:#00c96b}
+.tab-ce tr.ce-piu:hover td{background:#cffbe4!important;color:#008a4a}
+.ce-vuoto{margin:26px auto;max-width:560px;text-align:center;color:#555;line-height:1.6;background:#f7f7f7;border:1px solid #e2e2e2;border-radius:12px;padding:18px 22px}
+.ce-vuoto b{color:#00a85a}
+.ce-agg-btn{background:#e9fff3;border-color:#61ffa9;color:#00a85a;font-weight:700}.ce-agg-btn:hover{background:#cffbe4}
 </style>
 </head>
 <body>
@@ -4866,6 +4869,7 @@ function disegnaTuttiCe() {
     barra.innerHTML = `<span class="sub" id="ct-art"></span><div class="pillole" id="ct-vedi"></div>
       <input id="ct-q" placeholder="Cerca articolo, componente, materiale…" value="${esc(t.q)}" style="width:230px" autocomplete="off">
       <button class="btn" onclick="S.ct.ultimaTt && S.ct.ultimaTt()" title="Vai all'ultima riga della tabella">⇣ Ultima riga</button>
+      <button class="btn ce-agg-btn" onclick="nuovoComponenteDa()" title="Scegli l'articolo: si apre «Per articolo» con una riga nuova pronta">＋ Aggiungi componente</button>
       <span class="info-db" title="Rosso: da compilare nel componente. Giallo: manca in Distinta base, Items BC o TDP. 0 vale come compilato; gli accessori non hanno lavorazioni, quindi non hanno celle rosse; le infustiture sono rosse solo se manca il tempo di taglio; il TDP non si segnala per infustiture e accessori; sec. Ting. e sec. RMA vuoti non contano come mancanti. Viola: componente principale con rinforzi. Clic su una riga: si apre l'articolo sul campo da compilare.">i</span>`;
     const qi = $('#ct-q'); let tm;
     qi.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => { t.q = qi.value; t.pag = 0; disegnaTuttiCe(); }, 250); });
@@ -4942,7 +4946,7 @@ function vistaComponentiDb() {
     <span class="riga-flex nascosto" id="ct-barra" style="gap:6px"></span>
     <div class="pillole" id="ce-modo"><button data-m="articolo">Per articolo</button><button data-m="tutti">Tutti i componenti</button></div>
     <span class="ce-azioni nascosto" id="ce-barra"></span>`;
-  $('#an-corpo').innerHTML = `<div id="ce-out"></div><div id="ce-elenco" class="nascosto"></div>`;
+  $('#an-corpo').innerHTML = `<div id="ce-out">${S.ce ? '' : '<div class="ce-vuoto">Per aggiungere componenti: scrivi il <b>Codice PF</b> dell\'articolo qui sopra (anche uno nuovo) e premi <b>Apri</b>.<br>Poi clicca la riga <b>＋ Aggiungi componente</b> in fondo alla tabella e alla fine <b>Salva articolo</b>.</div>'}</div><div id="ce-elenco" class="nascosto"></div>`;
   let dl = $('#dl-articoli-tutti');
   if (!dl) { dl = document.createElement('datalist'); dl.id = 'dl-articoli-tutti'; document.body.appendChild(dl); }
   dl.innerHTML = [...S.art.entries()].map(([k, v]) => `<option value="${esc(k + ' — ' + (v || ''))}">`).join('');
@@ -5040,7 +5044,7 @@ function disegnaCe() {
       <td class="sub c-ro">${esc(r.codice_materiale || '')}</td><td class="sub c-ro ce-descr" title="${esc(r.descr_materiale || '')}">${esc(r.descr_materiale || '')}</td>
       <td class="n sub c-ro">${fmt(r.prezzo, 2)}</td><td class="sub c-ro">${esc(r.tm || '')}</td>
       <td style="white-space:nowrap">${r.padreUid ? '' : `<button class="btn picc" onclick="aggiungiRinforzo(${r.uid})" title="Aggiungi un rinforzo sotto questo componente">+ rinf.</button>`}
-        <button class="icona" title="Elimina" onclick="togliCe(${r.uid})">✕</button></td></tr>`).join('')}<tr class="ce-piu" title="Clic: aggiunge un componente (ogni clic uno in più) · puoi anche incollare più righe da Excel"><td></td><td class="c-centro ce-piu-segno">＋</td><td colspan="${8 + CE_NUM.length}" class="ce-piu-testo">＋ Aggiungi componente</td></tr></tbody></table></div>`;
+        <button class="icona" title="Elimina" onclick="togliCe(${r.uid})">✕</button></td></tr>`).join('')}<tr class="ce-piu" title="Clic: aggiunge un componente (ogni clic uno in più) · puoi anche incollare più righe da Excel"><td></td><td class="c-centro ce-piu-segno">＋</td><td colspan="${8 + CE_NUM.length}" class="ce-piu-testo">Aggiungi componente</td></tr></tbody></table></div>`;
   const barra = $('#ce-barra'); if (barra) { barra.innerHTML = `<span id="ce-stato" class="sub"></span>
       <button class="btn ce-indietro" id="ce-indietro" onclick="ceIndietro()" title="Torna al passaggio precedente (una modifica alla volta)" ${c.storia && c.storia.length ? '' : 'disabled'}>↶ Indietro</button>
       ${S.ctRitorno && S.ctRitorno.pf === c.pf ? '<button class="btn" onclick="tornaATuttiCe()" title="Scarta le modifiche non salvate e torna a Tutti i componenti, dov\'eri">Annulla modifiche</button>'
@@ -5191,6 +5195,21 @@ function aggiornaStatoCe() {
   const bi = $('#ce-indietro'); if (bi) bi.disabled = !(c.storia && c.storia.length);
 }
 document.addEventListener('click', e => { const p = e.target.closest && e.target.closest('.tab-ce tr.ce-piu'); if (p && S.ce) aggiungiCe(); }); // riga ＋ dei componenti
+// da «Tutti i componenti»: si sceglie l'articolo (anche nuovo), si apre «Per articolo» e c'è già una riga nuova da compilare
+function nuovoComponenteDa() {
+  modale('Aggiungi componente', `<label class="campo">Articolo (Codice PF)<input id="nc-pf" list="dl-articoli-tutti" placeholder="es. M14019 — anche un articolo nuovo" autocomplete="off"></label>
+    <p class="sub" style="margin-top:8px">Si apre l'articolo con una riga nuova in fondo: scrivi il componente e alla fine premi <b>Salva articolo</b>.</p>`,
+    '<button class="btn" onclick="chiudiModale()">Annulla</button><button class="btn prim" id="nc-ok">Apri</button>');
+  const vai = async () => {
+    const pf = codiceDaArt($('#nc-pf').value); if (!pf) return toast("Scrivi il Codice PF dell'articolo", 'err');
+    chiudiModale(); modoCe('articolo'); $('#ce-pf').value = pf;
+    await apriArticoloDb(pf);
+    if (S.ce && S.ce.pf === pf) aggiungiCe();
+  };
+  $('#nc-ok').addEventListener('click', vai);
+  $('#nc-pf').addEventListener('keydown', e => { if (e.key === 'Enter') vai(); });
+  setTimeout(() => $('#nc-pf').focus(), 50);
+}
 function aggiungiCe(base = {}, campo = 'componente') {
   ceFoto();
   const r = nuovaRigaCe(base);
